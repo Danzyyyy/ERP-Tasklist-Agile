@@ -129,4 +129,28 @@ class TaskReleaseWithE3ReadinessTest extends TestCase
         $this->assertEquals(TaskStatus::TODO, $fresh->status);
         $this->assertNotEquals('RELEASED', $fresh->releaseState);
     }
+
+    public function test_task_release_returns_403_unverified_when_e3_returns_403_and_does_not_treat_as_not_ready(): void
+    {
+        $projectId = '01924b1e-7f32-7a81-9b12-45e8a1234567';
+        $task = $this->createDraftTask($projectId);
+
+        Http::fake([
+            "*/projects/{$projectId}/execution-readiness" => Http::response([
+                'code' => 'FORBIDDEN',
+                'message' => 'Peran pengguna tidak memiliki hak akses.',
+            ], 403),
+        ]);
+
+        $response = $this->withJwt('PM')
+            ->postJson("/api/v1/tasks/{$task->id}/approvals", [
+                'status' => 'APPROVED',
+            ]);
+
+        $response->assertStatus(403)
+            ->assertJsonPath('code', 'E3_UNVERIFIED')
+            ->assertJsonPath('verified', false);
+
+        $this->assertNotEquals('RELEASED', $task->fresh(['approvals'])->releaseState);
+    }
 }

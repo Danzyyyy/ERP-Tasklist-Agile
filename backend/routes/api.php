@@ -25,12 +25,10 @@ Route::prefix('v1')->group(function () {
     // Authenticated API Endpoints (Bearer JWT Token with F-1 Claims)
     Route::middleware('jwt.verify')->group(function () {
 
-        // User Profile & F-1 Identity Endpoints
+        // User Profile & F-1 Identity Endpoints (OpenAPI F-1 v0.6.0)
         Route::get('/auth/me', [AuthController::class, 'me']);
         Route::get('/identity/accounts/{accountId}', [AuthController::class, 'getAccountIdentity']);
-        Route::get('/identitas/akun/{accountId}', [AuthController::class, 'getAccountIdentity']); // Alias Bahasa
         Route::get('/accounts/{accountId}/role', [AuthController::class, 'getAccountRole']);
-        Route::get('/akun/{accountId}/peran', [AuthController::class, 'getAccountRole']); // Alias Bahasa
 
         // Module & Feature Hierarchy
         Route::get('/modules', [ModuleController::class, 'index']);

@@ -29,6 +29,8 @@ class ExternalProjectController extends Controller
 
         return response()->json([
             'status' => $result['success'] ? 'success' : 'error',
+            'code' => $result['code'] ?? null,
+            'traceId' => $result['traceId'] ?? null,
             'data' => $result['data'] ?? [],
             'meta' => $result['meta'] ?? null,
             'message' => $result['message'] ?? null,
@@ -82,6 +84,7 @@ class ExternalProjectController extends Controller
         return response()->json([
             'status' => $result['success'] ? 'success' : 'error',
             'code' => $result['code'] ?? null,
+            'traceId' => $result['traceId'] ?? null,
             'projectId' => $projectId,
             'data' => $result['data'] ?? null,
             'message' => $result['message'] ?? null,

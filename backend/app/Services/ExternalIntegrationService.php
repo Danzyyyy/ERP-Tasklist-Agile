@@ -4,11 +4,15 @@ namespace App\Services;
 
 use App\Models\Module;
 use App\Models\Task;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class ExternalIntegrationService
 {
+    private const E3_ALLOWED_ROLES = ['PM', 'ADMIN', 'COO', 'CTO'];
+
     protected string $f1BaseUrl;
     protected string $d1BaseUrl;
     protected string $e3BaseUrl;
@@ -16,19 +20,72 @@ class ExternalIntegrationService
 
     public function __construct()
     {
-        $this->f1BaseUrl = rtrim(config('services.f1.url', env('F1_SERVICE_URL', 'http://127.0.0.1:4010')), '/');
-        $this->d1BaseUrl = rtrim(config('services.d1.url', env('D1_SERVICE_URL', 'http://127.0.0.1:3000/api/v1')), '/');
-        $this->e3BaseUrl = rtrim(config('services.e3.url', env('E3_SERVICE_URL', 'http://127.0.0.1:8000/api/v1')), '/');
+        $this->f1BaseUrl = rtrim((string) config('services.f1.url', env('F1_SERVICE_URL', 'http://127.0.0.1:4010')), '/');
+        $this->d1BaseUrl = rtrim((string) config('services.d1.url', env('D1_SERVICE_URL', 'http://127.0.0.1:3000/api/v1')), '/');
+        $this->e3BaseUrl = rtrim((string) config('services.e3.url', env('E3_SERVICE_URL', 'http://127.0.0.1:8000/api/v1')), '/');
         $this->d1EnforceGuard = (bool) config('services.d1.enforce_guard', env('D1_ENFORCE_GUARD', true));
     }
 
+    protected function resolveTraceId(): string
+    {
+        $incoming = request()?->header('X-Trace-Id');
+
+        return is_string($incoming) && trim($incoming) !== ''
+            ? trim($incoming)
+            : (string) Str::uuid7();
+    }
+
+    protected function httpClient(?string $token, string $traceId): PendingRequest
+    {
+        $client = Http::timeout(3)
+            ->acceptJson()
+            ->withHeaders(['X-Trace-Id' => $traceId]);
+
+        if ($token !== null && trim($token) !== '') {
+            $client = $client->withToken($token);
+        }
+
+        return $client;
+    }
+
     /**
-     * Authenticate via Modul F-1 (POST /auth/login).
-     * Supports F-1 payload schema: { emailOrUsername, password, rememberMe }
-     * Falls back to demo account mocks if service is offline or using mock credentials.
+     * E-3 only accepts PM, ADMIN, COO, or CTO tokens.
+     * Never forward raw TL, EMPLOYEE, SPECIALIST, or TESTER JWTs to E-3.
+     */
+    protected function resolveE3Token(?string $callerToken): ?string
+    {
+        if ($callerToken !== null && trim($callerToken) !== '') {
+            $parts = explode('.', trim($callerToken));
+            if (count($parts) === 3) {
+                $b64 = strtr($parts[1], '-_', '+/');
+                $rem = strlen($b64) % 4;
+                if ($rem > 0) {
+                    $b64 .= str_repeat('=', 4 - $rem);
+                }
+                $decoded = base64_decode($b64, true);
+                if ($decoded !== false) {
+                    $payload = json_decode($decoded, true);
+                    if (is_array($payload)) {
+                        $roleCode = strtoupper((string) ($payload['roleCode'] ?? $payload['role'] ?? ''));
+                        if (in_array($roleCode, self::E3_ALLOWED_ROLES, true)) {
+                            return $callerToken;
+                        }
+
+                        return config('services.e3.token');
+                    }
+                }
+            }
+        }
+
+        return config('services.e3.token');
+    }
+
+    /**
+     * Authenticate via Modul F-1 (POST /auth/login). Fail-closed 503 when F-1 is unreachable.
      */
     public function loginF1(string $usernameOrEmail, string $password, bool $rememberMe = false): array
     {
+        $traceId = $this->resolveTraceId();
         $payload = [
             'emailOrUsername' => $usernameOrEmail,
             'password' => $password,
@@ -36,147 +93,170 @@ class ExternalIntegrationService
         ];
 
         try {
-            $response = Http::timeout(3)
-                ->acceptJson()
+            $response = $this->httpClient(null, $traceId)
                 ->post("{$this->f1BaseUrl}/auth/login", $payload);
 
             if ($response->successful()) {
                 return [
                     'success' => true,
                     'status' => 200,
+                    'traceId' => $traceId,
                     'data' => $response->json(),
                 ];
             }
 
-            // If F-1 returned 401 or 403, forward error message
-            if (in_array($response->status(), [401, 403])) {
+            if ($response->serverError()) {
                 return [
                     'success' => false,
-                    'status' => $response->status(),
-                    'message' => $response->json('message') ?? 'Email/username atau password salah.',
-                    'details' => $response->json(),
+                    'status' => 503,
+                    'code' => 'UPSTREAM_UNAVAILABLE',
+                    'traceId' => $traceId,
+                    'message' => 'Layanan autentikasi Modul F-1 mengalami gangguan (5xx).',
                 ];
             }
-        } catch (\Throwable $e) {
-            Log::warning("[F-1 Integration] Connection error to {$this->f1BaseUrl}: " . $e->getMessage());
-        }
 
-        // Graceful fallback for local development / mock tokens
-        return $this->fallbackMockLogin($usernameOrEmail, $password);
+            return [
+                'success' => false,
+                'status' => $response->status(),
+                'code' => $response->json('code') ?? 'INVALID_CREDENTIALS',
+                'traceId' => $traceId,
+                'message' => $response->json('message') ?? 'Email/username atau password salah.',
+                'details' => $response->json(),
+            ];
+        } catch (\Throwable $e) {
+            Log::warning("[F-1 Integration][traceId={$traceId}] Connection error to {$this->f1BaseUrl}: " . $e->getMessage());
+
+            return [
+                'success' => false,
+                'status' => 503,
+                'code' => 'UPSTREAM_UNAVAILABLE',
+                'traceId' => $traceId,
+                'message' => 'Layanan autentikasi Modul F-1 tidak dapat dihubungi.',
+            ];
+        }
     }
 
     /**
-     * Get user identity from Modul F-1 (GET /identity/accounts/{accountId}).
+     * Get user identity from Modul F-1 OpenAPI v0.6.0 (GET /identity/accounts/{accountId}).
+     * Fail-closed 503 when F-1 is unreachable.
      */
     public function getF1Identity(string $accountId, ?string $token = null): array
     {
-        try {
-            $request = Http::timeout(3)->acceptJson();
-            if ($token) {
-                $request = $request->withToken($token);
-            }
+        $traceId = $this->resolveTraceId();
 
-            $response = $request->get("{$this->f1BaseUrl}/identity/accounts/{$accountId}");
+        try {
+            $response = $this->httpClient($token, $traceId)
+                ->get("{$this->f1BaseUrl}/identity/accounts/{$accountId}");
 
             if ($response->successful()) {
                 return [
                     'success' => true,
                     'status' => 200,
+                    'traceId' => $traceId,
                     'data' => $response->json(),
+                ];
+            }
+
+            if ($response->serverError()) {
+                return [
+                    'success' => false,
+                    'status' => 503,
+                    'code' => 'UPSTREAM_UNAVAILABLE',
+                    'traceId' => $traceId,
+                    'message' => 'Layanan identitas Modul F-1 mengalami gangguan (5xx).',
                 ];
             }
 
             return [
                 'success' => false,
                 'status' => $response->status(),
+                'code' => $response->json('code') ?? 'ACCOUNT_NOT_FOUND',
+                'traceId' => $traceId,
                 'message' => $response->json('message') ?? 'Data identitas akun tidak ditemukan pada Modul F-1.',
             ];
         } catch (\Throwable $e) {
-            Log::warning("[F-1 Integration] Identity check failed: " . $e->getMessage());
+            Log::warning("[F-1 Integration][traceId={$traceId}] Identity check failed: " . $e->getMessage());
 
-            // Fallback response for offline development
             return [
-                'success' => true,
-                'status' => 200,
-                'data' => [
-                    'accountId' => $accountId,
-                    'employeeId' => '01929b4a-5f10-7a22-9d44-3c8f1b2e7a90',
-                    'name' => 'Fauzan (Technical Lead)',
-                    'roleCode' => 'TL',
-                    'position' => 'Technical Lead',
-                    'email' => 'tl@anaheim.id',
-                    'status' => 'active',
-                    'source' => 'mock_fallback',
-                ],
+                'success' => false,
+                'status' => 503,
+                'code' => 'UPSTREAM_UNAVAILABLE',
+                'traceId' => $traceId,
+                'message' => 'Layanan identitas Modul F-1 tidak dapat dihubungi.',
             ];
         }
     }
 
     /**
-     * Get account role from Modul F-1 (GET /accounts/{accountId}/role).
+     * Get account role from Modul F-1 OpenAPI v0.6.0 (GET /accounts/{accountId}/role).
+     * Fail-closed 503 when F-1 is unreachable.
      */
     public function getF1Role(string $accountId, ?string $token = null): array
     {
-        try {
-            $request = Http::timeout(3)->acceptJson();
-            if ($token) {
-                $request = $request->withToken($token);
-            }
+        $traceId = $this->resolveTraceId();
 
-            $response = $request->get("{$this->f1BaseUrl}/accounts/{$accountId}/role");
+        try {
+            $response = $this->httpClient($token, $traceId)
+                ->get("{$this->f1BaseUrl}/accounts/{$accountId}/role");
 
             if ($response->successful()) {
                 return [
                     'success' => true,
                     'status' => 200,
+                    'traceId' => $traceId,
                     'data' => $response->json(),
+                ];
+            }
+
+            if ($response->serverError()) {
+                return [
+                    'success' => false,
+                    'status' => 503,
+                    'code' => 'UPSTREAM_UNAVAILABLE',
+                    'traceId' => $traceId,
+                    'message' => 'Layanan peran Modul F-1 mengalami gangguan (5xx).',
                 ];
             }
 
             return [
                 'success' => false,
                 'status' => $response->status(),
+                'code' => $response->json('code') ?? 'ACCOUNT_NOT_FOUND',
+                'traceId' => $traceId,
                 'message' => $response->json('message') ?? 'Data peran akun tidak ditemukan pada Modul F-1.',
             ];
         } catch (\Throwable $e) {
-            Log::warning("[F-1 Integration] Role check failed: " . $e->getMessage());
+            Log::warning("[F-1 Integration][traceId={$traceId}] Role check failed: " . $e->getMessage());
 
             return [
-                'success' => true,
-                'status' => 200,
-                'data' => [
-                    'accountId' => $accountId,
-                    'roleCode' => 'TL',
-                    'status' => 'active',
-                    'source' => 'mock_fallback',
-                ],
+                'success' => false,
+                'status' => 503,
+                'code' => 'UPSTREAM_UNAVAILABLE',
+                'traceId' => $traceId,
+                'message' => 'Layanan peran Modul F-1 tidak dapat dihubungi.',
             ];
         }
     }
 
     /**
-     * Get list of projects from Modul D-1 with fallback and internal project support.
-     * Supports query parameters: status, q, page, limit.
+     * Get list of projects from Modul D-1 (GET /projects).
+     * Fail-closed 503 when D-1 is unreachable.
      */
     public function getD1Projects(array $queryParams = [], ?string $token = null): array
     {
+        $traceId = $this->resolveTraceId();
         $statusFilter = $queryParams['status'] ?? null;
-        $qFilter = isset($queryParams['q']) ? trim(strtolower($queryParams['q'])) : null;
 
         try {
-            $request = Http::timeout(3)->acceptJson();
-            if ($token) {
-                $request = $request->withToken($token);
-            }
-
             $query = array_filter([
-                'status' => $statusFilter,
+                'status' => ($statusFilter && $statusFilter !== 'ALL') ? $statusFilter : null,
                 'q' => $queryParams['q'] ?? null,
                 'page' => $queryParams['page'] ?? null,
                 'limit' => $queryParams['limit'] ?? 50,
-            ], fn($v) => !is_null($v) && $v !== '');
+            ], fn ($v) => !is_null($v) && $v !== '');
 
-            $response = $request->get("{$this->d1BaseUrl}/projects", $query);
+            $response = $this->httpClient($token, $traceId)
+                ->get("{$this->d1BaseUrl}/projects", $query);
 
             if ($response->successful()) {
                 $body = $response->json();
@@ -186,136 +266,64 @@ class ExternalIntegrationService
                 foreach ($remoteProjects as $p) {
                     $pid = $p['projectId'] ?? '';
                     $p['moduleCount'] = Module::where('project_id', $pid)->count();
-                    $p['taskCount'] = Task::whereHas('module', fn($q) => $q->where('project_id', $pid))->count();
+                    $p['taskCount'] = Task::whereHas('module', fn ($q) => $q->where('project_id', $pid))->count();
                     $allProjects[] = $p;
                 }
 
                 return [
                     'success' => true,
                     'status' => 200,
+                    'traceId' => $traceId,
                     'data' => $allProjects,
                     'meta' => [
-                        'total' => count($allProjects),
-                        'page' => (int)($body['meta']['page'] ?? 1),
-                        'limit' => (int)($body['meta']['limit'] ?? count($allProjects)),
+                        'total' => (int) ($body['meta']['total'] ?? count($allProjects)),
+                        'page' => (int) ($body['meta']['page'] ?? 1),
+                        'limit' => (int) ($body['meta']['limit'] ?? count($allProjects)),
                     ],
                 ];
             }
-        } catch (\Throwable $e) {
-            Log::warning("[D-1 Integration] Project list fetch failed: " . $e->getMessage());
-        }
 
-        // Fallback list when D-1 is offline
-        $fallbackProjects = [
-            [
-                'projectId' => '01924b1e-7f32-7a81-9b12-45e8a1234567',
-                'canonicalCode' => '202601',
-                'projectName' => 'Modernisasi Gedung Operasional',
-                'clientId' => 'CL-001',
-                'clientName' => 'PT Cakra Infrastruktur',
-                'amEmployeeId' => '01929b4a-6e2a-7b3f-8c71-0ab4e3d9f2a1',
-                'amName' => 'Fikri Lazuardi Fadilla (AM)',
-                'pmEmployeeId' => '01929b4a-5f10-7a22-9d44-3c8f1b2e7a90',
-                'pmName' => 'Sandy Walsh',
-                'startDate' => '2026-03-01',
-                'targetEndDate' => '2026-08-31',
-                'documentsComplete' => true,
-                'poReceived' => true,
-                'status' => 'REGISTERED',
-                'active' => true,
-                'moduleCount' => Module::where('project_id', '01924b1e-7f32-7a81-9b12-45e8a1234567')->count(),
-                'taskCount' => Task::whereHas('module', fn($q) => $q->where('project_id', '01924b1e-7f32-7a81-9b12-45e8a1234567'))->count(),
-                'source' => 'd1_canonical_seed',
-            ],
-            [
-                'projectId' => '01924b1e-7f32-7a81-9b12-45e8a1234002',
-                'canonicalCode' => '202602',
-                'projectName' => 'Integrasi Sistem Gudang & Otomasi Logistik',
-                'clientId' => 'PTHAEKAL',
-                'clientName' => 'PT Haekal Kreasi Nusantara',
-                'amEmployeeId' => '01929b4a-6e2a-7b3f-8c71-0ab4e3d9f2a1',
-                'amName' => 'Fikri Lazuardi Fadilla (AM)',
-                'pmEmployeeId' => '01929b4a-5f10-7a22-9d44-3c8f1b2e7a01',
-                'pmName' => 'Haekal Khadafy',
-                'startDate' => '2026-11-01',
-                'targetEndDate' => '2027-05-30',
-                'documentsComplete' => true,
-                'poReceived' => false,
-                'status' => 'UNDER_REVIEW',
-                'active' => false,
-                'moduleCount' => 0,
-                'taskCount' => 0,
-                'source' => 'd1_canonical_seed',
-            ],
-        ];
-
-        // Also check any other distinct project_id from local modules table
-        $existingPids = array_column($fallbackProjects, 'projectId');
-        $dbPids = Module::select('project_id')->distinct()->pluck('project_id')->toArray();
-        foreach ($dbPids as $dbPid) {
-            if (!in_array($dbPid, $existingPids)) {
-                $fallbackProjects[] = [
-                    'projectId' => $dbPid,
-                    'canonicalCode' => $dbPid,
-                    'projectName' => "Proyek {$dbPid}",
-                    'clientId' => 'CLI-001',
-                    'clientName' => 'PT. Anaheim Nimbus Universal',
-                    'amEmployeeId' => '01929b4a-6e2a-7b3f-8c71-0ab4e3d9f2a1',
-                    'amName' => 'Fikri Lazuardi Fadilla (AM)',
-                    'pmEmployeeId' => '01929b4a-5f10-7a22-9d44-3c8f1b2e7a90',
-                    'pmName' => 'Sandy Walsh',
-                    'startDate' => '2026-01-01',
-                    'targetEndDate' => '2026-12-31',
-                    'documentsComplete' => true,
-                    'poReceived' => true,
-                    'status' => 'REGISTERED',
-                    'active' => true,
-                    'moduleCount' => Module::where('project_id', $dbPid)->count(),
-                    'taskCount' => Task::whereHas('module', fn($q) => $q->where('project_id', $dbPid))->count(),
-                    'source' => 'local_database',
+            if ($response->serverError()) {
+                return [
+                    'success' => false,
+                    'status' => 503,
+                    'code' => 'UPSTREAM_UNAVAILABLE',
+                    'traceId' => $traceId,
+                    'message' => 'Layanan D-1 Project Intake mengalami gangguan (5xx).',
                 ];
             }
-        }
 
-        // Apply filters
-        if (!empty($statusFilter) && $statusFilter !== 'ALL') {
-            $fallbackProjects = array_values(array_filter($fallbackProjects, fn($p) => ($p['status'] ?? '') === $statusFilter));
-        }
+            return [
+                'success' => false,
+                'status' => $response->status(),
+                'code' => $response->json('code') ?? 'D1_REQUEST_FAILED',
+                'traceId' => $traceId,
+                'message' => $response->json('message') ?? 'Gagal memuat daftar proyek dari Modul D-1.',
+            ];
+        } catch (\Throwable $e) {
+            Log::warning("[D-1 Integration][traceId={$traceId}] Project list fetch failed: " . $e->getMessage());
 
-        if (!empty($qFilter)) {
-            $fallbackProjects = array_values(array_filter($fallbackProjects, function($p) use ($qFilter) {
-                return str_contains(strtolower($p['projectName'] ?? ''), $qFilter)
-                    || str_contains(strtolower($p['canonicalCode'] ?? ''), $qFilter)
-                    || str_contains(strtolower($p['clientName'] ?? ''), $qFilter)
-                    || str_contains(strtolower($p['projectId'] ?? ''), $qFilter);
-            }));
+            return [
+                'success' => false,
+                'status' => 503,
+                'code' => 'UPSTREAM_UNAVAILABLE',
+                'traceId' => $traceId,
+                'message' => 'Layanan D-1 Project Intake tidak dapat dihubungi.',
+            ];
         }
-
-        return [
-            'success' => true,
-            'status' => 200,
-            'data' => $fallbackProjects,
-            'meta' => [
-                'total' => count($fallbackProjects),
-                'page' => 1,
-                'limit' => count($fallbackProjects),
-            ],
-        ];
     }
 
     /**
-     * Get canonical project details from Modul D-1 (GET /api/v1/projects/{projectId}).
+     * Get canonical project details from Modul D-1 (GET /projects/{projectId}, direct JSON object, WIB +07:00).
      * Fail-closed: returns 503 UPSTREAM_UNAVAILABLE if D-1 cannot be reached or returns 5xx.
      */
     public function getD1Project(string $projectId, ?string $token = null): array
     {
-        try {
-            $request = Http::timeout(3)->acceptJson();
-            if ($token) {
-                $request = $request->withToken($token);
-            }
+        $traceId = $this->resolveTraceId();
 
-            $response = $request->get("{$this->d1BaseUrl}/projects/{$projectId}");
+        try {
+            $response = $this->httpClient($token, $traceId)
+                ->get("{$this->d1BaseUrl}/projects/{$projectId}");
 
             if ($response->successful()) {
                 $data = $response->json();
@@ -324,11 +332,12 @@ class ExternalIntegrationService
                 }
 
                 $data['moduleCount'] = Module::where('project_id', $projectId)->count();
-                $data['taskCount'] = Task::whereHas('module', fn($q) => $q->where('project_id', $projectId))->count();
+                $data['taskCount'] = Task::whereHas('module', fn ($q) => $q->where('project_id', $projectId))->count();
 
                 return [
                     'success' => true,
                     'status' => 200,
+                    'traceId' => $traceId,
                     'data' => $data,
                 ];
             }
@@ -338,6 +347,7 @@ class ExternalIntegrationService
                     'success' => false,
                     'status' => 503,
                     'code' => 'UPSTREAM_UNAVAILABLE',
+                    'traceId' => $traceId,
                     'message' => 'Layanan D-1 Project Intake mengalami gangguan (5xx).',
                 ];
             }
@@ -346,16 +356,18 @@ class ExternalIntegrationService
                 'success' => false,
                 'status' => $response->status(),
                 'code' => $response->json('code') ?? 'PROJECT_NOT_FOUND',
+                'traceId' => $traceId,
                 'message' => $response->json('message') ?? 'Proyek tidak ditemukan pada sistem Intake D-1.',
                 'details' => $response->json(),
             ];
         } catch (\Throwable $e) {
-            Log::warning("[D-1 Integration] Project lookup failed: " . $e->getMessage());
+            Log::warning("[D-1 Integration][traceId={$traceId}] Project lookup failed: " . $e->getMessage());
 
             return [
                 'success' => false,
                 'status' => 503,
                 'code' => 'UPSTREAM_UNAVAILABLE',
+                'traceId' => $traceId,
                 'message' => 'Layanan D-1 Project Intake tidak dapat dihubungi.',
             ];
         }
@@ -375,6 +387,7 @@ class ExternalIntegrationService
                     'allowed' => false,
                     'httpStatus' => 503,
                     'code' => 'UPSTREAM_UNAVAILABLE',
+                    'traceId' => $result['traceId'] ?? null,
                     'status' => 'UNAVAILABLE',
                     'message' => $result['message'] ?? 'Layanan D-1 Project Intake tidak dapat dihubungi.',
                     'project' => null,
@@ -385,6 +398,7 @@ class ExternalIntegrationService
                 'allowed' => false,
                 'httpStatus' => 422,
                 'code' => 'PROJECT_NOT_REGISTERED',
+                'traceId' => $result['traceId'] ?? null,
                 'status' => 'NOT_FOUND',
                 'message' => $result['message'] ?? "Proyek {$projectId} tidak terdaftar di sistem Intake D-1.",
                 'project' => null,
@@ -399,6 +413,7 @@ class ExternalIntegrationService
                 'allowed' => false,
                 'httpStatus' => 422,
                 'code' => 'PROJECT_NOT_REGISTERED',
+                'traceId' => $result['traceId'] ?? null,
                 'status' => $status,
                 'message' => "Proyek belum berstatus REGISTERED pada sistem Intake D-1 (Status saat ini: {$status}).",
                 'project' => $projectData,
@@ -409,6 +424,7 @@ class ExternalIntegrationService
             'allowed' => true,
             'httpStatus' => 200,
             'code' => 'OK',
+            'traceId' => $result['traceId'] ?? null,
             'status' => 'REGISTERED',
             'message' => 'Proyek terverifikasi dan berstatus REGISTERED.',
             'project' => $projectData,
@@ -416,74 +432,23 @@ class ExternalIntegrationService
     }
 
     /**
-     * Get project execution readiness from Modul E-3 (GET /api/v1/projects/{projectId}/execution-readiness).
-     * Priority P6 integration.
+     * Get project execution readiness from Modul E-3 (GET /projects/{projectId}/execution-readiness).
+     * Never forwards raw TL/EMPLOYEE tokens; treats 403 as unverified (not readyForExecution=false).
      */
     public function getE3ExecutionReadiness(string $projectId, ?string $token = null): array
     {
-        // E-3 mock mode only accepts the configured service mock token (e.g. mock_tl),
-        // while real JWT tokens (non-mock_) are forwarded directly.
-        $e3Token = ($token && !str_starts_with($token, 'mock_'))
-            ? $token
-            : config('services.e3.token', 'mock_tl');
+        $traceId = $this->resolveTraceId();
+        $e3Token = $this->resolveE3Token($token);
 
         try {
-            $request = Http::timeout(3)->acceptJson();
-            if ($e3Token) {
-                $request = $request->withToken($e3Token);
-            }
-
-            $response = $request->get("{$this->e3BaseUrl}/projects/{$projectId}/execution-readiness");
+            $response = $this->httpClient($e3Token, $traceId)
+                ->get("{$this->e3BaseUrl}/projects/{$projectId}/execution-readiness");
 
             if ($response->successful()) {
                 return [
                     'success' => true,
                     'status' => 200,
-                    'data' => $response->json(),
-                ];
-            }
-
-            return [
-                'success' => false,
-                'status' => $response->status(),
-                'message' => $response->json('message') ?? 'Kesiapan eksekusi proyek tidak ditemukan pada Modul E-3.',
-                'details' => $response->json(),
-            ];
-        } catch (\Throwable $e) {
-            Log::warning("[E-3 Integration] Execution readiness check failed: " . $e->getMessage());
-
-            return [
-                'success' => false,
-                'status' => 503,
-                'code' => 'UPSTREAM_UNAVAILABLE',
-                'message' => 'Layanan Modul E-3 (Execution Readiness) tidak dapat dihubungi atau timeout.',
-            ];
-        }
-    }
-
-    /**
-     * Get latest approved baseline planning references from Modul E-3
-     * (GET /api/v1/projects/{projectId}/planning-references).
-     * Fail-closed: returns 503 UPSTREAM_UNAVAILABLE if E-3 is unreachable or returns 5xx.
-     */
-    public function getE3PlanningReferences(string $projectId, ?string $token = null): array
-    {
-        $e3Token = ($token && !str_starts_with($token, 'mock_'))
-            ? $token
-            : config('services.e3.token', 'mock_tl');
-
-        try {
-            $request = Http::timeout(3)->acceptJson();
-            if ($e3Token) {
-                $request = $request->withToken($e3Token);
-            }
-
-            $response = $request->get("{$this->e3BaseUrl}/projects/{$projectId}/planning-references");
-
-            if ($response->successful()) {
-                return [
-                    'success' => true,
-                    'status' => 200,
+                    'traceId' => $traceId,
                     'data' => $response->json(),
                 ];
             }
@@ -492,8 +457,10 @@ class ExternalIntegrationService
                 return [
                     'success' => false,
                     'status' => 403,
-                    'code' => 'E3_ROLE_UNVERIFIED',
-                    'message' => 'Akses ke Modul E-3 belum terverifikasi untuk peran saat ini.',
+                    'code' => 'E3_UNVERIFIED',
+                    'verified' => false,
+                    'traceId' => $traceId,
+                    'message' => 'Status kesiapan eksekusi Modul E-3 belum terverifikasi (HTTP 403 Forbidden).',
                     'details' => $response->json(),
                 ];
             }
@@ -503,6 +470,72 @@ class ExternalIntegrationService
                     'success' => false,
                     'status' => 503,
                     'code' => 'UPSTREAM_UNAVAILABLE',
+                    'traceId' => $traceId,
+                    'message' => 'Layanan Modul E-3 (Execution Readiness) mengalami gangguan (5xx).',
+                ];
+            }
+
+            return [
+                'success' => false,
+                'status' => $response->status(),
+                'code' => $response->json('code') ?? 'EXECUTION_READINESS_NOT_FOUND',
+                'traceId' => $traceId,
+                'message' => $response->json('message') ?? 'Kesiapan eksekusi proyek tidak ditemukan pada Modul E-3.',
+                'details' => $response->json(),
+            ];
+        } catch (\Throwable $e) {
+            Log::warning("[E-3 Integration][traceId={$traceId}] Execution readiness check failed: " . $e->getMessage());
+
+            return [
+                'success' => false,
+                'status' => 503,
+                'code' => 'UPSTREAM_UNAVAILABLE',
+                'traceId' => $traceId,
+                'message' => 'Layanan Modul E-3 (Execution Readiness) tidak dapat dihubungi atau timeout.',
+            ];
+        }
+    }
+
+    /**
+     * Get latest approved baseline planning references from Modul E-3
+     * (GET /projects/{projectId}/planning-references).
+     */
+    public function getE3PlanningReferences(string $projectId, ?string $token = null): array
+    {
+        $traceId = $this->resolveTraceId();
+        $e3Token = $this->resolveE3Token($token);
+
+        try {
+            $response = $this->httpClient($e3Token, $traceId)
+                ->get("{$this->e3BaseUrl}/projects/{$projectId}/planning-references");
+
+            if ($response->successful()) {
+                return [
+                    'success' => true,
+                    'status' => 200,
+                    'traceId' => $traceId,
+                    'data' => $response->json(),
+                ];
+            }
+
+            if ($response->status() === 403) {
+                return [
+                    'success' => false,
+                    'status' => 403,
+                    'code' => 'E3_UNVERIFIED',
+                    'verified' => false,
+                    'traceId' => $traceId,
+                    'message' => 'Referensi perencanaan Modul E-3 belum terverifikasi (HTTP 403 Forbidden).',
+                    'details' => $response->json(),
+                ];
+            }
+
+            if ($response->serverError()) {
+                return [
+                    'success' => false,
+                    'status' => 503,
+                    'code' => 'UPSTREAM_UNAVAILABLE',
+                    'traceId' => $traceId,
                     'message' => 'Layanan Modul E-3 (Planning References) mengalami gangguan (5xx).',
                 ];
             }
@@ -511,101 +544,20 @@ class ExternalIntegrationService
                 'success' => false,
                 'status' => $response->status(),
                 'code' => $response->json('code') ?? 'PLANNING_REFERENCES_NOT_FOUND',
+                'traceId' => $traceId,
                 'message' => $response->json('message') ?? 'Referensi perencanaan tidak ditemukan pada Modul E-3.',
                 'details' => $response->json(),
             ];
         } catch (\Throwable $e) {
-            Log::warning("[E-3 Integration] Planning references lookup failed: " . $e->getMessage());
+            Log::warning("[E-3 Integration][traceId={$traceId}] Planning references lookup failed: " . $e->getMessage());
 
             return [
                 'success' => false,
                 'status' => 503,
                 'code' => 'UPSTREAM_UNAVAILABLE',
+                'traceId' => $traceId,
                 'message' => 'Layanan Modul E-3 (Planning References) tidak dapat dihubungi atau timeout.',
             ];
         }
     }
-
-    /**
-     * Fallback mock login for local testing when F-1 server is not running.
-     */
-    protected function fallbackMockLogin(string $usernameOrEmail, string $password): array
-    {
-        $mockUsers = [
-            'tl@anaheim.id' => [
-                'role' => 'TECHNICAL_LEAD',
-                'roleCode' => 'TL',
-                'token' => 'mock_tl',
-                'name' => 'Fauzan (Technical Lead)',
-                'id' => '01926df4-0001-7000-8000-000000000001',
-            ],
-            'pm@anaheim.id' => [
-                'role' => 'PROJECT_MANAGER',
-                'roleCode' => 'PM',
-                'token' => 'mock_pm',
-                'name' => 'Tubagus M. Wildan (Project Manager)',
-                'id' => '01926df4-0002-7000-8000-000000000002',
-            ],
-            'dev@anaheim.id' => [
-                'role' => 'DEVELOPER',
-                'roleCode' => 'DEV',
-                'token' => 'mock_dev',
-                'name' => 'Ariel (Frontend Dev)',
-                'id' => '01926df4-0003-7000-8000-000000000003',
-            ],
-            'fajri@anaheim.id' => [
-                'role' => 'DEVELOPER',
-                'roleCode' => 'DEV',
-                'token' => 'mock_fajri',
-                'name' => 'Muhamad Fajri (Backend Dev)',
-                'id' => '01926df4-0005-7000-8000-000000000005',
-            ],
-            'tester@anaheim.id' => [
-                'role' => 'TESTER',
-                'roleCode' => 'TESTER',
-                'token' => 'mock_tester',
-                'name' => 'Valdric (QA Tester)',
-                'id' => '01926df4-0004-7000-8000-000000000004',
-            ],
-        ];
-
-        // Also match usernames like 'fauzan', 'tubagus', 'ariel', 'valdric'
-        $lookupKey = strtolower(trim($usernameOrEmail));
-        $matched = null;
-
-        foreach ($mockUsers as $email => $user) {
-            if ($lookupKey === $email || str_contains($email, $lookupKey) || strtolower($user['roleCode']) === $lookupKey) {
-                $matched = $user;
-                $matched['email'] = $email;
-                break;
-            }
-        }
-
-        if (!$matched) {
-            return [
-                'success' => false,
-                'status' => 401,
-                'message' => 'Email/username atau password salah.',
-            ];
-        }
-
-        return [
-            'success' => true,
-            'status' => 200,
-            'data' => [
-                'accessToken' => $matched['token'],
-                'tokenType' => 'Bearer',
-                'expiresIn' => 3600,
-                'account' => [
-                    'accountId' => $matched['id'],
-                    'name' => $matched['name'],
-                    'email' => $matched['email'],
-                    'roleCode' => $matched['roleCode'],
-                    'role' => $matched['role'],
-                ],
-                'note' => 'Autentikasi fallback lokal simulasi Modul F-1',
-            ],
-        ];
-    }
 }
-

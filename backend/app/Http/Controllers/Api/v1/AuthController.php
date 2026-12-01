@@ -38,6 +38,8 @@ class AuthController extends Controller
         if (!$result['success']) {
             return response()->json([
                 'status' => 'error',
+                'code' => $result['code'] ?? null,
+                'traceId' => $result['traceId'] ?? null,
                 'message' => $result['message'] ?? 'Login gagal.',
                 'details' => $result['details'] ?? null,
             ], $result['status'] ?? 401);
@@ -60,6 +62,8 @@ class AuthController extends Controller
 
         return response()->json([
             'status' => $result['success'] ? 'success' : 'error',
+            'code' => $result['code'] ?? null,
+            'traceId' => $result['traceId'] ?? null,
             'data' => $result['data'] ?? null,
             'message' => $result['message'] ?? null,
         ], $result['status'] ?? 200);
@@ -75,6 +79,8 @@ class AuthController extends Controller
 
         return response()->json([
             'status' => $result['success'] ? 'success' : 'error',
+            'code' => $result['code'] ?? null,
+            'traceId' => $result['traceId'] ?? null,
             'data' => $result['data'] ?? null,
             'message' => $result['message'] ?? null,
         ], $result['status'] ?? 200);

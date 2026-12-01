@@ -4,6 +4,7 @@ namespace App\Services;
 
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class F2EmployeeServiceClient
 {
@@ -23,9 +24,11 @@ class F2EmployeeServiceClient
     public function listEmployees(?string $token = null, ?string $search = null): array
     {
         $bearer = $token ?: $this->serviceToken;
+        $incomingTrace = request()?->header('X-Trace-Id');
+        $traceId = is_string($incomingTrace) && trim($incomingTrace) !== '' ? trim($incomingTrace) : (string) Str::uuid7();
 
         try {
-            $request = Http::timeout(3)->acceptJson();
+            $request = Http::timeout(3)->acceptJson()->withHeaders(['X-Trace-Id' => $traceId]);
             if ($bearer) {
                 $request = $request->withToken($bearer);
             }
@@ -34,7 +37,7 @@ class F2EmployeeServiceClient
             $response = $request->get("{$this->baseUrl}/sdm", $query);
 
             if ($response->status() === 404) {
-                $fallbackRequest = Http::timeout(3)->acceptJson();
+                $fallbackRequest = Http::timeout(3)->acceptJson()->withHeaders(['X-Trace-Id' => $traceId]);
                 if ($bearer) {
                     $fallbackRequest = $fallbackRequest->withToken($bearer);
                 }
@@ -100,6 +103,7 @@ class F2EmployeeServiceClient
                 'success' => false,
                 'status' => 503,
                 'code' => 'UPSTREAM_UNAVAILABLE',
+                'traceId' => $traceId,
                 'message' => 'Layanan SDM F-2 tidak dapat dihubungi.',
             ];
         }

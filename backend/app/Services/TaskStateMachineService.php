@@ -114,9 +114,20 @@ class TaskStateMachineService
 
                     if (!$readiness['success']) {
                         $statusCode = $readiness['status'] ?? 503;
+                        if ($statusCode === 403) {
+                            throw new HttpResponseException(response()->json([
+                                'status' => 'error',
+                                'code' => $readiness['code'] ?? 'E3_UNVERIFIED',
+                                'verified' => false,
+                                'traceId' => $readiness['traceId'] ?? null,
+                                'message' => $readiness['message'] ?? 'Status Modul E-3 belum terverifikasi (HTTP 403 Forbidden).',
+                            ], 403));
+                        }
                         if ($statusCode >= 500) {
                             throw new HttpResponseException(response()->json([
                                 'status' => 'error',
+                                'code' => $readiness['code'] ?? 'UPSTREAM_UNAVAILABLE',
+                                'traceId' => $readiness['traceId'] ?? null,
                                 'message' => $readiness['message'] ?? 'Layanan Modul E-3 tidak tersedia.',
                             ], 503));
                         }
