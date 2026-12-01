@@ -80,6 +80,7 @@ export const TasklistPage: React.FC = () => {
         progressPercentage={deliverableStats.progressPercentage}
         completedTasks={deliverableStats.doneTasksCount}
         totalTasks={deliverableStats.totalTasksCount}
+        cancelledTasks={deliverableStats.cancelledTasksCount}
         onRefresh={() => refetch()}
       />
 

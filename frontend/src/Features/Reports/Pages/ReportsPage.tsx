@@ -49,7 +49,7 @@ export const ReportsPage: React.FC = () => {
 
   const doneHours = progress.completedManHours;
   const totalHours = progress.totalEstimatedManHours;
-  const progressPercent = progress.progressPercentage.toFixed(1);
+  const progressPercent = String(progress.progressPercentage);
 
   const activeTasks = allTasks.filter((t) => t.status !== "DONE" && t.status !== "CANCELLED");
   const remainingEstimatedHours = activeTasks.reduce(
@@ -101,7 +101,7 @@ export const ReportsPage: React.FC = () => {
         </div>
       </Card>
 
-      {/* Deliverable Progress Summary Banner */}
+      {/* Deliverable Progress Summary Banner (API-K04-01 Contract) */}
       <Card
         size="md"
         padding="relaxed"
@@ -109,46 +109,55 @@ export const ReportsPage: React.FC = () => {
       >
         <div>
           <span className="font-mono text-[10.5px] font-bold text-primary tracking-wider uppercase block">
-            RINGKASAN DELIVERABLE PROYEK
+            RINGKASAN DELIVERABLE PROYEK (API-K04-01)
           </span>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Rasio jam kerja selesai dibanding total estimasi. Tugas selesai:{" "}
-            {progress.completedTasks} / {progress.totalTasks} · Dibatalkan (di luar denominator): {progress.cancelledTasks}.
+            Tugas selesai: <b>{progress.completedTasks}</b> dari <b>{progress.totalTasks}</b> tugas aktif ·{" "}
+            Dibatalkan (di luar denominator): <b>{progress.cancelledTasks}</b>.
           </p>
         </div>
 
         <div className="flex flex-col sm:items-end gap-1">
           <Badge variant="default" size="sm">
-            RASIO REAL-TIME
+            PERSENTASE KONTRAK BACKEND
           </Badge>
           <div className="font-mono tabular-nums text-base sm:text-lg font-black text-primary">
-            {doneHours.toFixed(1)} JAM DONE / {totalHours.toFixed(1)} TOTAL JAM × 100% ={" "}
-            {progressPercent}%
+            {doneHours} JAM / {totalHours} JAM = {progressPercent}%
           </div>
         </div>
       </Card>
 
-      {/* 2-Column Split: Progres Modul & Alokasi Man-Hour PIC */}
+      {/* 2-Column Split: Progres Modul (moduleBreakdown) & Alokasi Man-Hour PIC */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Card size="md" padding="relaxed" className="space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold text-foreground">Perbandingan Progres per Modul</h3>
             <span className="text-[10px] font-mono text-muted-foreground font-bold uppercase">
-              {modules.length} MODUL AKTIF
+              {(progress.moduleBreakdown.length || modules.length)} MODUL AKTIF
             </span>
           </div>
 
           <div className="space-y-3">
-            {modules.map((m) => (
-              <ModuleProgressReportRow
-                key={m.id}
-                moduleId={m.id}
-                moduleCode={m.code}
-                moduleName={m.name}
-              />
-            ))}
+            {progress.moduleBreakdown.length > 0
+              ? progress.moduleBreakdown.map((mb) => (
+                  <ModuleProgressReportRow
+                    key={mb.moduleId}
+                    moduleId={mb.moduleId}
+                    moduleCode={mb.moduleCode}
+                    moduleName={mb.moduleName}
+                    breakdown={mb}
+                  />
+                ))
+              : modules.map((m) => (
+                  <ModuleProgressReportRow
+                    key={m.id}
+                    moduleId={m.id}
+                    moduleCode={m.code}
+                    moduleName={m.name}
+                  />
+                ))}
 
-            {modules.length === 0 && (
+            {progress.moduleBreakdown.length === 0 && modules.length === 0 && (
               <p className="text-xs text-muted-foreground italic">Belum ada modul terdaftar.</p>
             )}
           </div>

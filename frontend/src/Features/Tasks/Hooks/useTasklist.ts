@@ -122,6 +122,7 @@ export function useTasklist() {
     return {
       totalTasksCount: deliverableMetrics.totalTasks,
       doneTasksCount: deliverableMetrics.completedTasks,
+      cancelledTasksCount: deliverableMetrics.cancelledTasks,
       totalEstimatedHours: deliverableMetrics.totalEstimatedManHours,
       doneHours: deliverableMetrics.completedManHours,
       progressPercentage: deliverableMetrics.progressPercentage,

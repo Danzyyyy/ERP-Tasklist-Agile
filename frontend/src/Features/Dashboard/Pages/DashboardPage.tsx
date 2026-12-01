@@ -102,25 +102,42 @@ export const DashboardPage: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            {modules.map((m) => {
-              const featureSummary =
-                m.features && m.features.length > 0
-                  ? m.features.map((f) => f.name).join(" · ")
-                  : "Tugas Mandiri (Tingkat Modul)";
+            {(effectiveMetrics.moduleBreakdown.length > 0
+              ? effectiveMetrics.moduleBreakdown.map((mb) => {
+                  const matchedMod = modules.find((m) => m.id === mb.moduleId);
+                  const featureSummary =
+                    matchedMod?.features && matchedMod.features.length > 0
+                      ? matchedMod.features.map((f) => f.name).join(" · ")
+                      : "Tugas Mandiri (Tingkat Modul)";
+                  return (
+                    <ModuleDeliverableCard
+                      key={mb.moduleId}
+                      moduleId={mb.moduleId}
+                      moduleCode={mb.moduleCode}
+                      moduleName={mb.moduleName}
+                      featureSummary={featureSummary}
+                      breakdown={mb}
+                    />
+                  );
+                })
+              : modules.map((m) => {
+                  const featureSummary =
+                    m.features && m.features.length > 0
+                      ? m.features.map((f) => f.name).join(" · ")
+                      : "Tugas Mandiri (Tingkat Modul)";
 
-              return (
-                <ModuleDeliverableCard
-                  key={m.id}
-                  moduleId={m.id}
-                  moduleCode={m.code}
-                  moduleName={m.name}
-                  featureSummary={featureSummary}
-                  tlName="Fauzan (TL)"
-                />
-              );
-            })}
+                  return (
+                    <ModuleDeliverableCard
+                      key={m.id}
+                      moduleId={m.id}
+                      moduleCode={m.code}
+                      moduleName={m.name}
+                      featureSummary={featureSummary}
+                    />
+                  );
+                }))}
 
-            {modules.length === 0 && (
+            {effectiveMetrics.moduleBreakdown.length === 0 && modules.length === 0 && (
               <Card size="md" padding="lg" dashed className="col-span-2 space-y-1">
                 <p className="text-xs font-semibold text-foreground text-center">Belum ada modul terdaftar</p>
                 <p className="text-[11px] text-muted-foreground text-center">

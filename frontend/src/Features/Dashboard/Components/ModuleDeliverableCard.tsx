@@ -7,6 +7,7 @@ import { formatPercent, formatManHours } from "@/Utils/formatters";
 import { Badge } from "@/Components/Elements/Badge";
 import { Card } from "@/Components/Elements/Card";
 import { Progress } from "@/Components/Elements/Progress";
+import type { ModuleDeliverableBreakdown } from "@/Types/task";
 import { cn } from "@/Utils/cn";
 
 export interface ModuleDeliverableCardProps {
@@ -14,21 +15,27 @@ export interface ModuleDeliverableCardProps {
   moduleCode: string;
   moduleName: string;
   featureSummary: string;
+  breakdown?: ModuleDeliverableBreakdown;
   tlName?: string;
 }
 
 export const ModuleDeliverableCard = memo<ModuleDeliverableCardProps>(
-  ({ moduleId, moduleCode, moduleName, featureSummary, tlName = "Fauzan" }) => {
+  ({ moduleId, moduleCode, moduleName, featureSummary, breakdown, tlName = "Technical Lead" }) => {
     const navigate = useNavigate();
-    // Konsumsi kalkulasi progres modul langsung dari backend: GET /modules/{moduleId}/progress
-    const { data: progress = DEFAULT_MODULE_METRICS, isLoading } = useGetModuleProgress(moduleId);
+    // Gunakan moduleBreakdown dari API-K04-01 bila tersedia; fallback ke /modules/{id}/progress
+    const shouldFetchModule = !breakdown && Boolean(moduleId);
+    const { data: moduleProgress = DEFAULT_MODULE_METRICS, isLoading } = useGetModuleProgress(
+      shouldFetchModule ? moduleId : "",
+    );
 
-    const doneHours = progress.completedManHours;
-    const totalHours = progress.totalEstimatedManHours;
-    const percentage = progress.progressPercentage;
-    const totalTasks = progress.totalTasks;
-    const completedTasks = progress.completedTasks;
-    const activeTasks = totalTasks > completedTasks ? totalTasks - completedTasks : 0;
+    const doneHours = breakdown ? breakdown.completedManHours : moduleProgress.completedManHours;
+    const totalHours = breakdown
+      ? breakdown.totalEstimatedManHours
+      : moduleProgress.totalEstimatedManHours;
+    const percentage = breakdown ? breakdown.progressPercentage : moduleProgress.progressPercentage;
+    const totalTasks = breakdown ? breakdown.totalTasks : moduleProgress.totalTasks;
+    const completedTasks = breakdown ? breakdown.completedTasks : moduleProgress.completedTasks;
+    const cancelledTasks = breakdown ? breakdown.cancelledTasks : moduleProgress.cancelledTasks;
 
     return (
       <Card
@@ -58,18 +65,24 @@ export const ModuleDeliverableCard = memo<ModuleDeliverableCardProps>(
             <Progress value={percentage} height="h-1.5" tone="primary" animatedShine={false} />
             <div className="flex items-center justify-between text-[11px] font-mono">
               <span className="text-muted-foreground">
-                {isLoading ? "Menghitung..." : `${formatManHours(doneHours)} / ${formatManHours(totalHours)} Jam`}
+                {shouldFetchModule && isLoading
+                  ? "Menghitung..."
+                  : `${formatManHours(doneHours)} / ${formatManHours(totalHours)} Jam`}
               </span>
               <span className={cn("font-bold", percentage === 100 ? "text-success" : "text-primary")}>
-                {isLoading ? "..." : `${formatPercent(percentage)}%`}
+                {shouldFetchModule && isLoading ? "..." : formatPercent(percentage)}
               </span>
             </div>
           </div>
         </div>
 
-        <div className="pt-2 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground">
-          <span>{isLoading ? "..." : `${activeTasks} tugas aktif · ${totalTasks} total`}</span>
-          <span className="font-medium text-foreground">TL: {tlName}</span>
+        <div className="pt-2 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground gap-2">
+          <span>
+            {shouldFetchModule && isLoading
+              ? "..."
+              : `${completedTasks}/${totalTasks} selesai${cancelledTasks > 0 ? ` · ${cancelledTasks} batal` : ""}`}
+          </span>
+          <span className="font-medium text-foreground truncate">{tlName}</span>
         </div>
       </Card>
     );
