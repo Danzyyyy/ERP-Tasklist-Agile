@@ -51,7 +51,7 @@ class TaskController extends Controller
      */
     public function hierarchy(Request $request): JsonResponse
     {
-        $projectId = $request->input('project_id', 'PROJ-ERP-01');
+        $projectId = $request->input('project_id', '01924b1e-7f32-7a81-9b12-45e8a1234567');
 
         $modules = Module::with([
             'features.tasks.approvals',

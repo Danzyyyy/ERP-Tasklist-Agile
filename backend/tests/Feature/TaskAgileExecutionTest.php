@@ -26,7 +26,7 @@ class TaskAgileExecutionTest extends TestCase
         parent::setUp();
 
         $this->module = Module::create([
-            'project_id' => 'PROJ-ERP-01',
+            'project_id' => '01924b1e-7f32-7a81-9b12-45e8a1234567',
             'code' => 'MOD-E4',
             'name' => 'Tasklist dan Eksekusi Agile',
         ]);
@@ -39,8 +39,8 @@ class TaskAgileExecutionTest extends TestCase
     {
         Http::fake([
             '*/projects/*' => Http::response([
-                'projectId' => 'PROJ-ERP-01',
-                'projectName' => 'ERP Anaheim Nimbus Tasklist & Agile',
+                'projectId' => '01924b1e-7f32-7a81-9b12-45e8a1234567',
+                'projectName' => 'Modernisasi Gedung Operasional',
                 'status' => 'REGISTERED',
                 'createdAt' => '2026-10-01T09:00:00+07:00',
             ], 200),
@@ -81,6 +81,16 @@ class TaskAgileExecutionTest extends TestCase
      */
     public function test_dual_approval_flow_releases_task(): void
     {
+        Http::fake([
+            '*/projects/*/execution-readiness' => Http::response([
+                'projectId' => '01924b1e-7f32-7a81-9b12-45e8a1234567',
+                'kickoffId' => '101',
+                'momId' => '201',
+                'status' => 'COMPLETED',
+                'readyForExecution' => true,
+            ], 200),
+        ]);
+
         $task = Task::create([
             'module_id' => $this->module->id,
             'task_code' => 'TSK-TEST-02',
@@ -206,7 +216,7 @@ class TaskAgileExecutionTest extends TestCase
         ]);
 
         // Total = 40h, Done = 10h -> Progress = (10 / 40) * 100 = 25.00%
-        $response = $this->withJwt('TL')->getJson('/api/v1/projects/PROJ-ERP-01/deliverable-progress');
+        $response = $this->withJwt('TL')->getJson('/api/v1/projects/01924b1e-7f32-7a81-9b12-45e8a1234567/deliverable-progress');
 
         $response->assertStatus(200)
             ->assertJson([
@@ -379,7 +389,7 @@ class TaskAgileExecutionTest extends TestCase
      */
     public function test_unauthenticated_request_returns_401(): void
     {
-        $response = $this->getJson('/api/v1/projects/PROJ-ERP-01/deliverable-progress');
+        $response = $this->getJson('/api/v1/projects/01924b1e-7f32-7a81-9b12-45e8a1234567/deliverable-progress');
 
         $response->assertStatus(401)
             ->assertJson([

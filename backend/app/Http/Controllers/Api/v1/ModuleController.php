@@ -20,7 +20,7 @@ class ModuleController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $projectId = $request->input('project_id', 'PROJ-ERP-01');
+        $projectId = $request->input('project_id', '01924b1e-7f32-7a81-9b12-45e8a1234567');
         $modules = Module::with('features')->where('project_id', $projectId)->get();
 
         return response()->json([

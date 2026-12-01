@@ -2,6 +2,7 @@
 import React, { memo } from "react";
 import { Card } from "@/Components/Elements/Card";
 import { Skeleton } from "@/Components/Elements/Skeleton";
+import { useProject } from "@/Contexts/ProjectContext";
 import { formatManHours } from "@/Utils/formatters";
 
 export interface ProjectOverviewCardProps {
@@ -14,17 +15,19 @@ export interface ProjectOverviewCardProps {
 }
 
 export const ProjectOverviewCard = memo<ProjectOverviewCardProps>(({ metrics }) => {
+  const { activeProject, activeProjectId } = useProject();
+
   return (
     <Card surface="darkGradient" padding="relaxed">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 text-xs text-primary font-mono font-semibold">
-            <span>PROYEK ID: PROJ-ERP-01</span>
+            <span>PROYEK ID: {activeProjectId}</span>
             <span>·</span>
             <span>WORKSPACE PROYEK AKTIF</span>
           </div>
           <h2 className="text-lg font-bold text-sidebar-foreground tracking-tight mt-1">
-            PT. Anaheim Nimbus Universal
+            {activeProject?.projectName || "Memuat proyek..."}
           </h2>
           <p className="text-xs text-sidebar-muted mt-1 max-w-2xl leading-relaxed">
             Sistem Tasklist dan Eksekusi Agile, Dual-Approval Task Release Gate, serta Pelacakan

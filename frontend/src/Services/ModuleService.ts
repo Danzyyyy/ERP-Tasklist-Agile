@@ -1,12 +1,13 @@
 // src/Services/ModuleService.ts
 import { apiUtils } from "@/Services/Common/Base";
+import { DEFAULT_PROJECT_ID } from "@/Constants/CommonConstant";
 import type { ApiResponse } from "@/Types/api";
 import type { Module, Feature, DeliverableProgress, ModuleQueryParams } from "@/Types/task";
 import type { CreateModuleOutput, CreateFeatureOutput } from "@/Schemas/ModuleSchema";
 
 const ModuleService = {
   getAll: async (
-    params: ModuleQueryParams = { project_id: "PROJ-ERP-01" },
+    params: ModuleQueryParams = { project_id: DEFAULT_PROJECT_ID },
   ): Promise<ApiResponse<Module[]>> => {
     const response = await apiUtils.get<ApiResponse<Module[]>>("/modules", { params });
     return response.data;

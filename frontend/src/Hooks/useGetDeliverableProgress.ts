@@ -2,6 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import ProgressService from "@/Services/ProgressService";
 import { PROGRESS_QUERY_KEYS } from "@/Constants/ProgressConstant";
+import { DEFAULT_PROJECT_ID } from "@/Constants/CommonConstant";
 import { useProject } from "@/Contexts/ProjectContext";
 import type { DeliverableProgress } from "@/Types/task";
 
@@ -18,7 +19,7 @@ export const DEFAULT_DELIVERABLE_METRICS: DeliverableProgress = {
 
 export const useGetDeliverableProgress = (projectId?: string) => {
   const { activeProjectId } = useProject();
-  const effectiveProjectId = projectId || activeProjectId || "PROJ-ERP-01";
+  const effectiveProjectId = projectId || activeProjectId || DEFAULT_PROJECT_ID;
 
   return useQuery({
     queryKey: PROGRESS_QUERY_KEYS.project(effectiveProjectId),

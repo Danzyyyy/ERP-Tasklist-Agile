@@ -94,7 +94,17 @@ class ExternalIntegrationTest extends TestCase
      */
     public function test_get_e3_execution_readiness_endpoint(): void
     {
-        $projectId = 'PROJ-ERP-01';
+        $projectId = '01924b1e-7f32-7a81-9b12-45e8a1234567';
+
+        Http::fake([
+            "*/projects/{$projectId}/execution-readiness" => Http::response([
+                'projectId' => $projectId,
+                'kickoffId' => '101',
+                'momId' => '201',
+                'status' => 'COMPLETED',
+                'readyForExecution' => true,
+            ], 200),
+        ]);
 
         $response = $this->withJwt('TL')
             ->getJson("/api/v1/projects/{$projectId}/execution-readiness");
@@ -117,13 +127,13 @@ class ExternalIntegrationTest extends TestCase
      */
     public function test_get_d1_project_intake_and_guard_endpoint(): void
     {
-        $projectId = 'PROJ-ERP-01';
+        $projectId = '01924b1e-7f32-7a81-9b12-45e8a1234567';
 
         Http::fake([
             "*/projects/{$projectId}" => Http::response([
                 'projectId' => $projectId,
-                'canonicalCode' => $projectId,
-                'projectName' => 'ERP Anaheim Nimbus Tasklist & Agile',
+                'canonicalCode' => '202601',
+                'projectName' => 'Modernisasi Gedung Operasional',
                 'status' => 'REGISTERED',
                 'createdAt' => '2026-10-01T09:00:00+07:00',
             ], 200),
@@ -177,10 +187,10 @@ class ExternalIntegrationTest extends TestCase
                 'meta',
             ]);
 
-        // Verify PROJ-ERP-01 is present in the list
+        // Verify canonical projectId is present in the list
         $projects = $response->json('data');
         $projectIds = array_column($projects, 'projectId');
-        $this->assertContains('PROJ-ERP-01', $projectIds);
+        $this->assertContains('01924b1e-7f32-7a81-9b12-45e8a1234567', $projectIds);
     }
 
     /**
@@ -201,28 +211,28 @@ class ExternalIntegrationTest extends TestCase
 
         // 2. Search query filter
         $responseSearch = $this->withJwt('TL')
-            ->getJson('/api/v1/projects?q=Nimbus');
+            ->getJson('/api/v1/projects?q=Modernisasi');
 
         $responseSearch->assertStatus(200)
             ->assertJsonPath('status', 'success');
 
         $data = $responseSearch->json('data');
         $this->assertNotEmpty($data);
-        $this->assertEquals('PROJ-ERP-01', $data[0]['projectId']);
+        $this->assertEquals('01924b1e-7f32-7a81-9b12-45e8a1234567', $data[0]['projectId']);
     }
 
     /**
-     * Test GET /api/v1/projects/{projectId} detail for PROJ-ERP-01 with enriched stats.
+     * Test GET /api/v1/projects/{projectId} detail for canonical project with enriched stats.
      */
     public function test_get_project_detail_with_stats(): void
     {
         Http::fake([
-            '*/projects/PROJ-ERP-01' => Http::response([
-                'projectId' => 'PROJ-ERP-01',
-                'canonicalCode' => 'PROJ-ERP-01',
-                'projectName' => 'ERP Anaheim Nimbus Tasklist & Agile',
-                'clientId' => 'CLI-001',
-                'clientName' => 'PT. Anaheim Nimbus Universal',
+            '*/projects/01924b1e-7f32-7a81-9b12-45e8a1234567' => Http::response([
+                'projectId' => '01924b1e-7f32-7a81-9b12-45e8a1234567',
+                'canonicalCode' => '202601',
+                'projectName' => 'Modernisasi Gedung Operasional',
+                'clientId' => 'CL-001',
+                'clientName' => 'PT Cakra Infrastruktur',
                 'status' => 'REGISTERED',
                 'active' => true,
                 'createdAt' => '2026-10-01T09:00:00+07:00',
@@ -230,12 +240,12 @@ class ExternalIntegrationTest extends TestCase
         ]);
 
         $response = $this->withJwt('TL')
-            ->getJson('/api/v1/projects/PROJ-ERP-01');
+            ->getJson('/api/v1/projects/01924b1e-7f32-7a81-9b12-45e8a1234567');
 
         $response->assertStatus(200)
             ->assertJsonPath('status', 'success')
-            ->assertJsonPath('projectId', 'PROJ-ERP-01')
-            ->assertJsonPath('data.canonicalCode', 'PROJ-ERP-01')
+            ->assertJsonPath('projectId', '01924b1e-7f32-7a81-9b12-45e8a1234567')
+            ->assertJsonPath('data.canonicalCode', '202601')
             ->assertJsonPath('data.status', 'REGISTERED')
             ->assertJsonPath('data.active', true)
             ->assertJsonStructure([

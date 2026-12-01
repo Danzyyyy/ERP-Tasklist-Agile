@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import ModuleService from "@/Services/ModuleService";
 import { MODULE_QUERY_KEYS } from "@/Constants/ModuleConstant";
+import { DEFAULT_PROJECT_ID } from "@/Constants/CommonConstant";
 import { TASK_QUERY_KEYS } from "@/Constants/TaskConstant";
 import {
   CreateModuleSchema,
@@ -26,7 +27,7 @@ export function useCreateModule({
   const form = useForm<CreateModuleInput, unknown, CreateModuleOutput>({
     resolver: zodResolver(CreateModuleSchema),
     defaultValues: {
-      project_id: "PROJ-ERP-01",
+      project_id: DEFAULT_PROJECT_ID,
       code: "",
       name: "",
       description: "",
@@ -45,7 +46,7 @@ export function useCreateModule({
       toast.success(response.message || "Modul berhasil dibuat!");
       await queryClient.invalidateQueries({ queryKey: MODULE_QUERY_KEYS.lists() });
       await queryClient.invalidateQueries({ queryKey: TASK_QUERY_KEYS.hierarchies() });
-      form.reset({ project_id: "PROJ-ERP-01", code: "", name: "", description: "" });
+      form.reset({ project_id: DEFAULT_PROJECT_ID, code: "", name: "", description: "" });
       onSuccess?.();
     },
     onError: (error: ApiValidationError | Error) => {

@@ -1,10 +1,11 @@
 // src/Services/ProgressService.ts
 import { apiUtils } from "@/Services/Common/Base";
+import { DEFAULT_PROJECT_ID } from "@/Constants/CommonConstant";
 import type { ProjectDeliverableResponse, ModuleProgressResponse } from "@/Types/task";
 
 const ProgressService = {
   getDeliverableProgress: async (
-    projectId = "PROJ-ERP-01",
+    projectId = DEFAULT_PROJECT_ID,
   ): Promise<ProjectDeliverableResponse> => {
     const response = await apiUtils.get<ProjectDeliverableResponse>(
       `/projects/${projectId}/deliverable-progress`,

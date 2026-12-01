@@ -3,6 +3,7 @@ import React, { createContext, useContext, useCallback, useMemo, useState } from
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import ProjectService from "@/Services/ProjectService";
 import { PROJECT_QUERY_KEYS } from "@/Constants/ProjectConstant";
+import { DEFAULT_PROJECT_ID } from "@/Constants/CommonConstant";
 import { TASK_QUERY_KEYS } from "@/Constants/TaskConstant";
 import { MODULE_QUERY_KEYS } from "@/Constants/ModuleConstant";
 import { PROGRESS_QUERY_KEYS } from "@/Constants/ProgressConstant";
@@ -22,7 +23,6 @@ export interface ProjectContextType {
 export const ProjectContext = createContext<ProjectContextType | undefined>(undefined);
 
 const STORAGE_KEY = "erp_active_project_id";
-const DEFAULT_PROJECT_ID = "PROJ-ERP-01";
 
 export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const queryClient = useQueryClient();

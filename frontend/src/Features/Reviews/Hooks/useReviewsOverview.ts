@@ -3,6 +3,7 @@ import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import TaskService from "@/Services/TaskService";
 import { TASK_QUERY_KEYS } from "@/Constants/TaskConstant";
+import { DEFAULT_PROJECT_ID } from "@/Constants/CommonConstant";
 import { useProject } from "@/Contexts/ProjectContext";
 import type { Task } from "@/Types/task";
 
@@ -32,7 +33,7 @@ export function useReviewsOverview() {
         if (t.module?.project_id) {
           return t.module.project_id === activeProjectId;
         }
-        return activeProjectId === "PROJ-ERP-01";
+        return activeProjectId === DEFAULT_PROJECT_ID;
       });
 
       // Saring HANYA status yang berada dalam tahap Review & Testing:

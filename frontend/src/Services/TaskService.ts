@@ -1,5 +1,6 @@
 // src/Services/TaskService.ts
 import { apiUtils } from "@/Services/Common/Base";
+import { DEFAULT_PROJECT_ID } from "@/Constants/CommonConstant";
 import type { ApiResponse } from "@/Types/api";
 import type { Task, Module, TaskStatus, TaskQueryParams } from "@/Types/task";
 import type { CreateTaskOutput } from "@/Schemas/TaskSchema";
@@ -10,7 +11,7 @@ const TaskService = {
     return response.data;
   },
 
-  getHierarchy: async (projectId = "PROJ-ERP-01"): Promise<ApiResponse<Module[]>> => {
+  getHierarchy: async (projectId = DEFAULT_PROJECT_ID): Promise<ApiResponse<Module[]>> => {
     const response = await apiUtils.get<ApiResponse<Module[]>>("/tasks/hierarchy", {
       params: { project_id: projectId },
     });

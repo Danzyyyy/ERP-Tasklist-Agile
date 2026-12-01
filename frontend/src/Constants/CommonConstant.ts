@@ -1,6 +1,6 @@
 // src/Constants/CommonConstant.ts
 
-export const DEFAULT_PROJECT_ID = "PROJ-ERP-01";
+export const DEFAULT_PROJECT_ID = "01924b1e-7f32-7a81-9b12-45e8a1234567";
 export const DEFAULT_PROJECT_NAME = "ERP Software PT. Anaheim Nimbus Universal";
 export const DEFAULT_MODULE_CODE = "MOD-E4";
 export const DEFAULT_MODULE_NAME = "Tasklist dan Eksekusi Agile";

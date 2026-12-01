@@ -20,7 +20,7 @@ class TaskBugFixesTest extends TestCase
         parent::setUp();
 
         $this->module = Module::create([
-            'project_id' => 'PROJ-ERP-01',
+            'project_id' => '01924b1e-7f32-7a81-9b12-45e8a1234567',
             'code' => 'MOD-BUG-TEST',
             'name' => 'Module Pengujian Bug',
             'description' => 'Untuk verifikasi bug fixes QA',
@@ -201,7 +201,7 @@ class TaskBugFixesTest extends TestCase
     {
         $response = $this->withJwt('EMPLOYEE')
             ->postJson('/api/v1/modules', [
-                'project_id' => 'PROJ-ERP-01',
+                'project_id' => '01924b1e-7f32-7a81-9b12-45e8a1234567',
                 'code' => 'MOD-DEV-ILLEGAL',
                 'name' => 'Modul Ilegal',
             ]);

@@ -7,6 +7,7 @@ import TaskService from "@/Services/TaskService";
 import ApprovalService from "@/Services/ApprovalService";
 import ReviewService from "@/Services/ReviewService";
 import { sessionUtils } from "@/Utils/sessionUtils";
+import { DEFAULT_PROJECT_ID } from "@/Constants/CommonConstant";
 import { addDays, format } from "date-fns";
 
 export const useSeedDemoData = () => {
@@ -24,7 +25,7 @@ export const useSeedDemoData = () => {
       // 1. Create Module as PM
       sessionUtils.setToken("mock_pm");
       const modRes = await ModuleService.create({
-        project_id: "PROJ-ERP-01",
+        project_id: DEFAULT_PROJECT_ID,
         code: `MOD-E4-${Date.now().toString().slice(-4)}`,
         name: "Tasklist dan Eksekusi Agile",
         description:

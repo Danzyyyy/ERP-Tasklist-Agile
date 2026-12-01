@@ -24,7 +24,7 @@ class DatabaseSeeder extends Seeder
     {
         // 1. Module E-4
         $modE4 = Module::create([
-            'project_id' => 'PROJ-ERP-01',
+            'project_id' => '01924b1e-7f32-7a81-9b12-45e8a1234567',
             'code' => 'MOD-E4',
             'name' => 'Tasklist dan Eksekusi Agile',
             'description' => 'Modul E-4: Pengelolaan hierarki tugas, papan kanban agile, dual approval rilis, dan pelacakan progres.',
@@ -32,7 +32,7 @@ class DatabaseSeeder extends Seeder
 
         // 2. Module E-5
         $modE5 = Module::create([
-            'project_id' => 'PROJ-ERP-01',
+            'project_id' => '01924b1e-7f32-7a81-9b12-45e8a1234567',
             'code' => 'MOD-E5',
             'name' => 'Pelaporan Progres & Pengawasan',
             'description' => 'Modul E-5: Integrasi data progres deliverable untuk pelaporan manajemen dan dashboard eksekutif.',

@@ -20,7 +20,7 @@ export interface KanbanFilterBarProps {
 
 export const KanbanFilterBar = memo<KanbanFilterBarProps>(
   ({ modules, filters, setFilter, totalActiveCount }) => {
-    const { activeProject } = useProject();
+    const { activeProject, activeProjectId } = useProject();
 
     return (
       <Card
@@ -83,7 +83,7 @@ export const KanbanFilterBar = memo<KanbanFilterBarProps>(
 
         {/* Dynamic Project Status Badge */}
         <Badge variant="primary" size="lg" shape="rounded" mono className="ml-auto">
-          {activeProject?.canonicalCode || "PROJ-ERP-01"} · {activeProject?.status || "AKTIF"}
+          {activeProject?.projectName || activeProject?.canonicalCode || activeProjectId} · {activeProject?.status || "AKTIF"}
         </Badge>
       </Card>
     );

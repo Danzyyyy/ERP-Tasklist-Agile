@@ -8,6 +8,7 @@ import CreateModuleModal from "@/Components/Modals/CreateModuleModal";
 import CreateFeatureModal from "@/Components/Modals/CreateFeatureModal";
 import { useDocumentTitle } from "@/Hooks/useDocumentTitle";
 import { ROUTE_PATHS } from "@/Constants/RouteConstant";
+import { DEFAULT_PROJECT_ID } from "@/Constants/CommonConstant";
 import { Button } from "@/Components/Elements/Button";
 import { Badge } from "@/Components/Elements/Badge";
 import { Card } from "@/Components/Elements/Card";
@@ -75,7 +76,7 @@ export const ProjectsPage: React.FC = () => {
       if (m.project_id) {
         return m.project_id === activeProjectId;
       }
-      return activeProjectId === "PROJ-ERP-01";
+      return activeProjectId === DEFAULT_PROJECT_ID;
     });
   }, [rawModules, activeProjectId]);
 

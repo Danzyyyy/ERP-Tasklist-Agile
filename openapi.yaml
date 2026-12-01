@@ -96,8 +96,8 @@ paths:
         required: false
         schema:
           type: string
-          default: PROJ-ERP-01
-          example: PROJ-ERP-01
+          default: 01924b1e-7f32-7a81-9b12-45e8a1234567
+          example: 01924b1e-7f32-7a81-9b12-45e8a1234567
       responses:
         '200':
           description: Daftar modul dan fitur berhasil diambil.
@@ -281,8 +281,8 @@ paths:
         required: false
         schema:
           type: string
-          default: PROJ-ERP-01
-          example: PROJ-ERP-01
+          default: 01924b1e-7f32-7a81-9b12-45e8a1234567
+          example: 01924b1e-7f32-7a81-9b12-45e8a1234567
       responses:
         '200':
           description: Pohon hierarki proyek berhasil diambil.
@@ -728,10 +728,10 @@ paths:
       - name: projectId
         in: path
         required: true
-        description: Kode identifikasi proyek (misal `PROJ-ERP-01`)
+        description: Kode identifikasi proyek (misal `01924b1e-7f32-7a81-9b12-45e8a1234567`)
         schema:
           type: string
-          example: PROJ-ERP-01
+          example: 01924b1e-7f32-7a81-9b12-45e8a1234567
       responses:
         '200':
           description: Metrik progres deliverable proyek berhasil dihitung.
@@ -745,7 +745,7 @@ paths:
                     example: success
                   projectId:
                     type: string
-                    example: PROJ-ERP-01
+                    example: 01924b1e-7f32-7a81-9b12-45e8a1234567
                   data:
                     "$ref": "#/components/schemas/DeliverableProgressMetrics"
         '401':
@@ -1066,7 +1066,7 @@ paths:
         required: true
         schema:
           type: string
-          example: PROJ-ERP-01
+          example: 01924b1e-7f32-7a81-9b12-45e8a1234567
       responses:
         '200':
           description: Proyek terverifikasi dan memenuhi syarat (status REGISTERED).
@@ -1097,7 +1097,7 @@ paths:
         required: true
         schema:
           type: string
-          example: PROJ-ERP-01
+          example: 01924b1e-7f32-7a81-9b12-45e8a1234567
       responses:
         '200':
           description: Status kesiapan eksekusi proyek berhasil diambil.
@@ -1111,7 +1111,7 @@ paths:
                     example: success
                   projectId:
                     type: string
-                    example: PROJ-ERP-01
+                    example: 01924b1e-7f32-7a81-9b12-45e8a1234567
                   data:
                     "$ref": "#/components/schemas/ExecutionReadinessResponse"
         '401':
@@ -1280,7 +1280,7 @@ components:
           example: 01a15be6-5631-718d-a765-08ec530e5cb6
         project_id:
           type: string
-          example: PROJ-ERP-01
+          example: 01924b1e-7f32-7a81-9b12-45e8a1234567
         code:
           type: string
           example: MOD-E4
@@ -1614,7 +1614,7 @@ components:
       properties:
         project_id:
           type: string
-          example: PROJ-ERP-01
+          example: 01924b1e-7f32-7a81-9b12-45e8a1234567
         code:
           type: string
           description: Kode unik modul
@@ -1934,7 +1934,7 @@ components:
           example: success
         projectId:
           type: string
-          example: PROJ-ERP-01
+          example: 01924b1e-7f32-7a81-9b12-45e8a1234567
         allowed:
           type: boolean
           example: true
@@ -1951,7 +1951,7 @@ components:
       properties:
         projectId:
           type: string
-          example: PROJ-ERP-01
+          example: 01924b1e-7f32-7a81-9b12-45e8a1234567
         kickoffId:
           type: string
           nullable: true

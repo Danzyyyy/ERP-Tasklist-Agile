@@ -74,7 +74,7 @@ Untuk keperluan pengujian lokal / Postman selama Sprint 1, sistem menyediakan to
 
 #### `GET /modules`
 - **Deskripsi**: Mengambil seluruh modul beserta fitur-fitur di bawahnya.
-- **Query Params**: `project_id` *(string, default: `PROJ-ERP-01`)*
+- **Query Params**: `project_id` *(string, default: `01924b1e-7f32-7a81-9b12-45e8a1234567`)*
 - **Headers**: `Authorization: Bearer mock_tl`
 - **Contoh Respon (200 OK)**:
 ```json
@@ -83,7 +83,7 @@ Untuk keperluan pengujian lokal / Postman selama Sprint 1, sistem menyediakan to
   "data": [
     {
       "id": "01a15be6-5631-718d-a765-08ec530e5cb6",
-      "project_id": "PROJ-ERP-01",
+      "project_id": "01924b1e-7f32-7a81-9b12-45e8a1234567",
       "code": "MOD-E4",
       "name": "Tasklist dan Eksekusi Agile",
       "features": [
@@ -107,7 +107,7 @@ Untuk keperluan pengujian lokal / Postman selama Sprint 1, sistem menyediakan to
 - **Body JSON**:
 ```json
 {
-  "project_id": "PROJ-ERP-01",
+  "project_id": "01924b1e-7f32-7a81-9b12-45e8a1234567",
   "code": "MOD-INV",
   "name": "Inventory & Asset Management",
   "description": "Pengelolaan stok barang dan inventaris gudang"
@@ -142,7 +142,7 @@ Untuk keperluan pengujian lokal / Postman selama Sprint 1, sistem menyediakan to
 
 #### `GET /tasks/hierarchy`
 - **Deskripsi**: Mengambil pohon hierarki lengkap proyek: `Module -> Feature -> Tasks` dan tugas tingkat modul langsung.
-- **Query Params**: `project_id` *(default: `PROJ-ERP-01`)*
+- **Query Params**: `project_id` *(default: `01924b1e-7f32-7a81-9b12-45e8a1234567`)*
 - **Headers**: `Authorization: Bearer mock_dev`
 
 #### `POST /tasks`
@@ -337,12 +337,12 @@ Tugas yang telah lulus pengujian membutuhkan verifikasi 2 gerbang sebelum resmi 
 - **Formula (Q-03)**:
   $$\text{Progres Deliverable} = \left( \frac{\sum \text{Man-Hour Tugas DONE}}{\sum \text{Man-Hour Seluruh Tugas Deliverable}} \right) \times 100\%$$
 - **Headers**: `Authorization: Bearer mock_tl`
-- **Contoh Request**: `http://127.0.0.1:8001/api/v1/projects/PROJ-ERP-01/deliverable-progress`
+- **Contoh Request**: `http://127.0.0.1:8001/api/v1/projects/01924b1e-7f32-7a81-9b12-45e8a1234567/deliverable-progress`
 - **Contoh Respon (200 OK)**:
 ```json
 {
   "status": "success",
-  "projectId": "PROJ-ERP-01",
+  "projectId": "01924b1e-7f32-7a81-9b12-45e8a1234567",
   "data": {
     "totalTasks": 8,
     "completedTasks": 3,
@@ -408,8 +408,8 @@ Endpoints berikut mengintegrasikan sistem dengan modul eksternal ERP PT. Anaheim
   "status": "success",
   "data": [
     {
-      "projectId": "PROJ-ERP-01",
-      "canonicalCode": "PROJ-ERP-01",
+      "projectId": "01924b1e-7f32-7a81-9b12-45e8a1234567",
+      "canonicalCode": "01924b1e-7f32-7a81-9b12-45e8a1234567",
       "projectName": "ERP Anaheim Nimbus Tasklist & Agile",
       "clientId": "CLI-001",
       "clientName": "PT. Anaheim Nimbus Universal",
@@ -455,10 +455,10 @@ Endpoints berikut mengintegrasikan sistem dengan modul eksternal ERP PT. Anaheim
 ```json
 {
   "status": "success",
-  "projectId": "PROJ-ERP-01",
+  "projectId": "01924b1e-7f32-7a81-9b12-45e8a1234567",
   "data": {
-    "projectId": "PROJ-ERP-01",
-    "canonicalCode": "PROJ-ERP-01",
+    "projectId": "01924b1e-7f32-7a81-9b12-45e8a1234567",
+    "canonicalCode": "01924b1e-7f32-7a81-9b12-45e8a1234567",
     "projectName": "ERP Anaheim Nimbus Tasklist & Agile",
     "clientId": "CLI-001",
     "clientName": "PT. Anaheim Nimbus Universal",
@@ -484,7 +484,7 @@ Endpoints berikut mengintegrasikan sistem dengan modul eksternal ERP PT. Anaheim
 ```json
 {
   "status": "success",
-  "projectId": "PROJ-ERP-01",
+  "projectId": "01924b1e-7f32-7a81-9b12-45e8a1234567",
   "allowed": true,
   "projectStatus": "REGISTERED",
   "message": "Proyek terverifikasi dan berstatus REGISTERED."
@@ -500,9 +500,9 @@ Endpoints berikut mengintegrasikan sistem dengan modul eksternal ERP PT. Anaheim
 ```json
 {
   "status": "success",
-  "projectId": "PROJ-ERP-01",
+  "projectId": "01924b1e-7f32-7a81-9b12-45e8a1234567",
   "data": {
-    "projectId": "PROJ-ERP-01",
+    "projectId": "01924b1e-7f32-7a81-9b12-45e8a1234567",
     "kickoffId": "01929b4a-5f10-7a22-9d44-3c8f1b2e7a01",
     "momId": "01929b4a-5f10-7a22-9d44-3c8f1b2e7a02",
     "status": "COMPLETED",

@@ -163,30 +163,6 @@ class ExternalIntegrationService
         $statusFilter = $queryParams['status'] ?? null;
         $qFilter = isset($queryParams['q']) ? trim(strtolower($queryParams['q'])) : null;
 
-        $moduleCountDefault = Module::where('project_id', 'PROJ-ERP-01')->count();
-        $taskCountDefault = Task::whereHas('module', fn($q) => $q->where('project_id', 'PROJ-ERP-01'))->count();
-
-        $internalDefaultProject = [
-            'projectId' => 'PROJ-ERP-01',
-            'canonicalCode' => 'PROJ-ERP-01',
-            'projectName' => 'ERP Anaheim Nimbus Tasklist & Agile',
-            'clientId' => 'CLI-001',
-            'clientName' => 'PT. Anaheim Nimbus Universal',
-            'amEmployeeId' => '01929b4a-6e2a-7b3f-8c71-0ab4e3d9f2a1',
-            'amName' => 'Fikri Lazuardi Fadilla (AM)',
-            'pmEmployeeId' => '01929b4a-5f10-7a22-9d44-3c8f1b2e7a90',
-            'pmName' => 'Sandy Walsh',
-            'startDate' => '2026-01-01',
-            'targetEndDate' => '2026-12-31',
-            'documentsComplete' => true,
-            'poReceived' => true,
-            'status' => 'REGISTERED',
-            'active' => true,
-            'moduleCount' => $moduleCountDefault,
-            'taskCount' => $taskCountDefault,
-            'source' => 'internal_canonical',
-        ];
-
         try {
             $request = Http::timeout(3)->acceptJson();
             if ($token) {
@@ -207,21 +183,6 @@ class ExternalIntegrationService
                 $remoteProjects = $body['data'] ?? $body['items'] ?? [];
 
                 $allProjects = [];
-                $projectIds = array_column($remoteProjects, 'projectId');
-
-                // Check if internal default project matches filter
-                $matchesStatus = empty($statusFilter) || $statusFilter === 'ALL' || $statusFilter === 'REGISTERED';
-                $matchesQuery = empty($qFilter) || (
-                    str_contains(strtolower($internalDefaultProject['projectName']), $qFilter)
-                    || str_contains(strtolower($internalDefaultProject['canonicalCode']), $qFilter)
-                    || str_contains(strtolower($internalDefaultProject['clientName']), $qFilter)
-                    || str_contains(strtolower($internalDefaultProject['projectId']), $qFilter)
-                );
-
-                if (!in_array('PROJ-ERP-01', $projectIds) && $matchesStatus && $matchesQuery) {
-                    $allProjects[] = $internalDefaultProject;
-                }
-
                 foreach ($remoteProjects as $p) {
                     $pid = $p['projectId'] ?? '';
                     $p['moduleCount'] = Module::where('project_id', $pid)->count();
@@ -246,7 +207,6 @@ class ExternalIntegrationService
 
         // Fallback list when D-1 is offline
         $fallbackProjects = [
-            $internalDefaultProject,
             [
                 'projectId' => '01924b1e-7f32-7a81-9b12-45e8a1234567',
                 'canonicalCode' => '202601',
@@ -461,22 +421,6 @@ class ExternalIntegrationService
      */
     public function getE3ExecutionReadiness(string $projectId, ?string $token = null): array
     {
-        if ($projectId === 'PROJ-ERP-01') {
-            return [
-                'success' => true,
-                'status' => 200,
-                'data' => [
-                    'projectId' => 'PROJ-ERP-01',
-                    'kickoffId' => '101',
-                    'momId' => '201',
-                    'status' => 'COMPLETED',
-                    'completedAt' => now()->toIso8601String(),
-                    'readyForExecution' => true,
-                    'source' => 'internal_demo',
-                ],
-            ];
-        }
-
         // E-3 mock mode only accepts the configured service mock token (e.g. mock_tl),
         // while real JWT tokens (non-mock_) are forwarded directly.
         $e3Token = ($token && !str_starts_with($token, 'mock_'))
