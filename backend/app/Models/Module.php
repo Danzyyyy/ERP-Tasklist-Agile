@@ -16,6 +16,11 @@ class Module extends Model
         'code',
         'name',
         'description',
+        'target_deadline',
+    ];
+
+    protected $casts = [
+        'target_deadline' => 'datetime',
     ];
 
     public function features(): HasMany

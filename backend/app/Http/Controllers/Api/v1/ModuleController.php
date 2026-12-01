@@ -51,6 +51,7 @@ class ModuleController extends Controller
             'code' => ['required', 'string', 'unique:modules,code'],
             'name' => ['required', 'string'],
             'description' => ['nullable', 'string'],
+            'target_deadline' => ['nullable', 'date'],
         ]);
 
         // D-1 Guard Check: Status REGISTERED (fail-closed 503 if upstream unreachable)
