@@ -58,30 +58,6 @@ tags:
 security:
 - bearerAuth: []
 paths:
-  "/auth/demo-tokens":
-    get:
-      tags:
-      - Authentication
-      summary: Ambil daftar token simulasi (Mock Tokens F-1)
-      description: Mendapatkan daftar peran pengguna simulasi beserta Bearer token
-        untuk pengujian lokal/Sprint 1 tanpa login OAuth eksternal.
-      operationId: getDemoTokens
-      security: []
-      responses:
-        '200':
-          description: Daftar token simulasi berhasil diambil.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  status:
-                    type: string
-                    example: success
-                  data:
-                    type: array
-                    items:
-                      "$ref": "#/components/schemas/DemoToken"
   "/auth/me":
     get:
       tags:

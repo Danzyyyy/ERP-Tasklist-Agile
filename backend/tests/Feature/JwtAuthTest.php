@@ -139,4 +139,20 @@ class JwtAuthTest extends TestCase
             ->getJson('/api/v1/auth/me')
             ->assertStatus(401);
     }
+
+    public function test_demo_tokens_route_returns_404_in_production_and_default(): void
+    {
+        $this->getJson('/api/v1/auth/demo-tokens')
+            ->assertStatus(404);
+
+        $originalEnv = config('app.env');
+        config(['app.env' => 'production']);
+
+        try {
+            $this->getJson('/api/v1/auth/demo-tokens')
+                ->assertStatus(404);
+        } finally {
+            config(['app.env' => $originalEnv]);
+        }
+    }
 }

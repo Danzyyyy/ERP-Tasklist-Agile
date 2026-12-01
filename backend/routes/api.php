@@ -17,9 +17,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
 
-    // Authentication endpoints (F-1 Login & Mock demo tokens)
+    // Authentication endpoints (F-1 Login)
     Route::post('/auth/login', [AuthController::class, 'login']);
-    Route::get('/auth/demo-tokens', [AuthController::class, 'demoTokens']);
 
     // Authenticated API Endpoints (Bearer JWT Token with F-1 Claims)
     Route::middleware('jwt.verify')->group(function () {
