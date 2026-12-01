@@ -27,6 +27,9 @@ import { Card } from "@/Components/Elements/Card";
 import { Label } from "@/Components/Elements/Label";
 import { Textarea } from "@/Components/Elements/Textarea";
 import { Tabs, TabsList, TabsTrigger } from "@/Components/Elements/Tabs";
+import { PmChecklistSection } from "@/Components/Shared/PmChecklistSection";
+import type { PmChecklistPayload } from "@/Services/ReviewService";
+import { formatDateTime } from "@/Utils/formatters";
 import { cn } from "@/Utils/cn";
 import {
   canRoleSubmitReview,
@@ -144,7 +147,7 @@ export const ReviewsPage: React.FC = () => {
     });
   };
 
-  const handleSavePmVerification = async () => {
+  const handleSavePmVerification = async (checklist?: PmChecklistPayload) => {
     if (!currentTask) return;
     if (!canPmVerify) {
       toast.error(
@@ -152,11 +155,13 @@ export const ReviewsPage: React.FC = () => {
       );
       return;
     }
-    await pmVerifyMutation.mutateAsync({
-      DELIVERABLE_MATCHES_SCOPE: true,
-      REVIEW_AND_TEST_PASSED: true,
-      DOCUMENTATION_AND_HANDOVER_READY: true,
-    });
+    await pmVerifyMutation.mutateAsync(
+      checklist ?? {
+        DELIVERABLE_MATCHES_SCOPE: true,
+        REVIEW_AND_TEST_PASSED: true,
+        DOCUMENTATION_AND_HANDOVER_READY: true,
+      },
+    );
   };
 
   const handleTlFinalSignoff = async () => {
@@ -434,7 +439,7 @@ export const ReviewsPage: React.FC = () => {
                     </p>
                     <p className="text-[10px] font-mono text-muted-foreground">
                       {currentTask.pmVerifiedAt
-                        ? currentTask.pmVerifiedAt.split("T")[0]
+                        ? formatDateTime(currentTask.pmVerifiedAt)
                         : "Terverifikasi"}
                     </p>
                   </Card>
@@ -449,7 +454,7 @@ export const ReviewsPage: React.FC = () => {
                     </p>
                     <p className="text-[10px] font-mono text-muted-foreground">
                       {currentTask.tlSignedAt
-                        ? currentTask.tlSignedAt.split("T")[0]
+                        ? formatDateTime(currentTask.tlSignedAt)
                         : "Disahkan"}
                     </p>
                   </Card>
@@ -557,7 +562,7 @@ export const ReviewsPage: React.FC = () => {
                     <div className="flex items-center justify-between">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
                         <UserCheck className="size-3" />
-                        Gerbang 1: Ceklis PM
+                        Gerbang 1: Ceklis PM (3 Sub-Item)
                       </span>
                       {isPmVerified ? (
                         <Badge variant="success" size="xs" mono>
@@ -572,30 +577,12 @@ export const ReviewsPage: React.FC = () => {
                       )}
                     </div>
 
-                    <p className="text-xs text-muted-foreground">
-                      {isPmVerified
-                        ? `Diverifikasi oleh: ${currentTask.pmVerifiedBy || "Project Manager"} (${currentTask.pmVerifiedAt ? currentTask.pmVerifiedAt.split("T")[0] : "Lengkap"}).`
-                        : "Project Manager memvalidasi 3 item ceklis DoD sebelum pintu pengesahan TL terbuka."}
-                    </p>
-
-                    <Button
-                      type="button"
-                      variant={isPmVerified ? "successSubtle" : canPmVerify ? "default" : "muted"}
-                      size="sm"
-                      onClick={handleSavePmVerification}
-                      loading={pmVerifyMutation.isPending}
-                      disabled={isPmVerified || !canPmVerify}
-                      className="w-full"
-                    >
-                      <Check className="size-3.5" />
-                      <span>
-                        {isPmVerified
-                          ? "Kelayakan PM Telah Disahkan ✓"
-                          : canPmVerify
-                            ? "Validasi 3 Item Ceklis PM"
-                            : "Hanya PM yang Berwenang Memvalidasi"}
-                      </span>
-                    </Button>
+                    <PmChecklistSection
+                      task={currentTask}
+                      isPm={canPmVerify}
+                      isPending={pmVerifyMutation.isPending}
+                      onVerify={handleSavePmVerification}
+                    />
                   </Card>
 
                   <Card size="md" padding="compact" className="space-y-2.5">

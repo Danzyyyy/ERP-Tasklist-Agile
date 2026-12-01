@@ -18,6 +18,9 @@ import { useSubmitReview } from "@/Hooks/useSubmitReview";
 import { usePmVerify } from "@/Hooks/usePmVerify";
 import { useTlSignoff } from "@/Hooks/useTlSignoff";
 import useGetEmployees from "@/Hooks/useGetEmployees";
+import useGetTaskDetail from "@/Hooks/useGetTaskDetail";
+import { PmChecklistSection } from "@/Components/Shared/PmChecklistSection";
+import { formatDateTime } from "@/Utils/formatters";
 import {
   canRoleSubmitReview,
   getReleaseState,
@@ -39,10 +42,12 @@ export interface TaskDetailModalProps {
   onOpenSignoff?: (task: Task) => void;
 }
 
-export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClose }) => {
+export const TaskDetailModal = memo<TaskDetailModalProps>(({ task: initialTask, isOpen, onClose }) => {
   const { user } = useAuth();
   const userRole = user?.role || "PROJECT_MANAGER";
   const userId = user?.id;
+  const { data: freshTask } = useGetTaskDetail(initialTask?.id, Boolean(initialTask?.id && isOpen));
+  const task = freshTask ?? initialTask;
 
   const {
     data: f2Employees = [],
@@ -314,29 +319,17 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
                   </>
                 )}
 
-                {userRole === "PROJECT_MANAGER" && !isPmVerified && (
-                  <Button
-                    type="button"
-                    onClick={() => pmVerifyMutation.mutate()}
-                    disabled={pmVerifyMutation.isPending}
-                    loading={pmVerifyMutation.isPending}
-                  >
-                    <CheckCircle2 className="size-3.5" />
-                    <span>Verifikasi Ceklis PM</span>
-                  </Button>
-                )}
-
                 {userRole === "TECHNICAL_LEAD" && (
                   <Button
                     type="button"
-                    variant="success"
+                    variant={isPmVerified ? "success" : "muted"}
                     onClick={() => tlSignoffMutation.mutate()}
                     disabled={tlSignoffMutation.isPending || !isPmVerified}
                     loading={tlSignoffMutation.isPending}
-                    title={!isPmVerified ? "Menunggu verifikasi ceklis PM sebelum dapat disahkan" : undefined}
+                    title={!isPmVerified ? "Terkunci: 3 sub-item ceklis PM wajib dicentang terlebih dahulu" : undefined}
                   >
-                    <Check className="size-3.5" />
-                    <span>Otorisasi Sign-Off DONE (TL)</span>
+                    {isPmVerified ? <Check className="size-3.5" /> : <Lock className="size-3.5" />}
+                    <span>{isPmVerified ? "Otorisasi Sign-Off DONE (TL)" : "Sign-Off DONE (Terkunci · Menunggu Ceklis PM)"}</span>
                   </Button>
                 )}
               </div>
@@ -592,40 +585,43 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
               )}
             </Card>
 
-            {/* Two-Gate DoD Status */}
+            {/* Two-Gate DoD Status with 3-Item PM Checklist */}
             <Card size="md" className="space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Dua Gerbang Pengesahan (Two-Gate DoD)</h4>
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  Gerbang DoD: Ceklis PM (3 Sub-Item) &amp; Sign-Off TL
+                </h4>
+                <Badge variant={isPmVerified ? "APPROVED" : "PENDING"} size="xs">
+                  {isPmVerified ? "PM VERIFIED" : "CEKLIS PM BELUM"}
+                </Badge>
+              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                {/* Gate 1: PM */}
-                <div className="p-3 rounded-lg border border-border bg-muted/30 space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-muted-foreground">Gerbang 1: Ceklis PM</span>
-                    {isPmVerified ? (
-                      <span className="text-[10px] font-bold text-success flex items-center gap-0.5">
-                        <Check className="size-3" /> VERIFIED
-                      </span>
-                    ) : (
-                      <span className="text-[10px] font-bold text-warning">PENDING</span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-muted-foreground">{isPmVerified ? `Diverifikasi oleh ${task.pmVerifiedBy || "PM"}` : "Memerlukan konfirmasi fungsional PM"}</p>
-                </div>
+              <PmChecklistSection
+                task={task}
+                isPm={userRole === "PROJECT_MANAGER"}
+                isPending={pmVerifyMutation.isPending}
+                onVerify={(checklist) => pmVerifyMutation.mutate(checklist)}
+              />
 
-                {/* Gate 2: TL */}
-                <div className="p-3 rounded-lg border border-border bg-muted/30 space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-muted-foreground">Gerbang 2: Sign-Off TL</span>
-                    {isTlSigned ? (
-                      <span className="text-[10px] font-bold text-success flex items-center gap-0.5">
-                        <Check className="size-3" /> SIGNED
-                      </span>
-                    ) : (
-                      <span className="text-[10px] font-bold text-warning">MENUNGGU</span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-muted-foreground">{isTlSigned ? `Disahkan oleh ${task.tlSignedBy || "TL"}` : "Otorisasi penutupan akhir"}</p>
+              {/* Gate 2: TL Sign-off status & lock explanation */}
+              <div className="p-3 rounded-lg border border-border bg-muted/30 space-y-1 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-foreground">Gerbang 2: Sign-Off TL</span>
+                  {isTlSigned ? (
+                    <Badge variant="APPROVED" size="xs">DISAHKAN</Badge>
+                  ) : isPmVerified ? (
+                    <Badge variant="WARNING" size="xs">SIAP SIGN-OFF TL</Badge>
+                  ) : (
+                    <Badge variant="PENDING" size="xs">TERKUNCI</Badge>
+                  )}
                 </div>
+                <p className="text-[11px] text-muted-foreground">
+                  {isTlSigned
+                    ? `Disahkan oleh ${task.tlSignedBy || "TL"}${task.tlSignedAt ? ` (${formatDateTime(task.tlSignedAt)})` : ""}.`
+                    : isPmVerified
+                      ? "Ceklis PM lengkap. Technical Lead kini dapat menekan tombol Otorisasi Sign-Off DONE."
+                      : "Tombol Sign-off DONE terkunci sebelum seluruh 3 sub-item ceklis PM diverifikasi."}
+                </p>
               </div>
             </Card>
           </div>
