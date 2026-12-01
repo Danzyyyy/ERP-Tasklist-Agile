@@ -85,12 +85,13 @@ class ExternalProjectController extends Controller
 
         return response()->json([
             'status' => $guard['allowed'] ? 'success' : 'error',
+            'code' => $guard['code'] ?? ($guard['allowed'] ? 'OK' : 'PROJECT_NOT_REGISTERED'),
             'projectId' => $projectId,
             'allowed' => $guard['allowed'],
             'projectStatus' => $guard['status'],
             'message' => $guard['message'],
             'data' => $guard['project'] ?? null,
-        ], $guard['allowed'] ? 200 : 422);
+        ], $guard['httpStatus'] ?? ($guard['allowed'] ? 200 : 422));
     }
 }
 

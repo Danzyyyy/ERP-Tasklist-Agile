@@ -53,14 +53,14 @@ class ModuleController extends Controller
             'description' => ['nullable', 'string'],
         ]);
 
-        // D-1 Guard Check: Status REGISTERED
+        // D-1 Guard Check: Status REGISTERED (fail-closed 503 if upstream unreachable)
         $guard = $this->integrationService->guardD1ProjectStatus($validated['project_id'], $request->bearerToken());
         if (!$guard['allowed']) {
             return response()->json([
                 'status' => 'error',
-                'code' => 'PROJECT_NOT_REGISTERED',
+                'code' => $guard['code'] ?? 'PROJECT_NOT_REGISTERED',
                 'message' => $guard['message'],
-            ], 422);
+            ], $guard['httpStatus'] ?? 422);
         }
 
         $module = Module::create($validated);
@@ -91,14 +91,14 @@ class ModuleController extends Controller
 
         $module = Module::findOrFail($moduleId);
 
-        // D-1 Guard Check: Module's project must be REGISTERED
+        // D-1 Guard Check: Module's project must be REGISTERED (fail-closed 503 if upstream unreachable)
         $guard = $this->integrationService->guardD1ProjectStatus($module->project_id, $request->bearerToken());
         if (!$guard['allowed']) {
             return response()->json([
                 'status' => 'error',
-                'code' => 'PROJECT_NOT_REGISTERED',
+                'code' => $guard['code'] ?? 'PROJECT_NOT_REGISTERED',
                 'message' => $guard['message'],
-            ], 422);
+            ], $guard['httpStatus'] ?? 422);
         }
 
         $validated = $request->validate([

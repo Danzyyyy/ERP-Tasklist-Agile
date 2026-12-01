@@ -12,6 +12,7 @@ use App\Models\Module;
 use App\Models\Task;
 use App\Models\TaskApproval;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class TaskAgileExecutionTest extends TestCase
@@ -36,6 +37,15 @@ class TaskAgileExecutionTest extends TestCase
      */
     public function test_task_creation_initializes_draft_and_dual_approvals(): void
     {
+        Http::fake([
+            '*/projects/*' => Http::response([
+                'projectId' => 'PROJ-ERP-01',
+                'projectName' => 'ERP Anaheim Nimbus Tasklist & Agile',
+                'status' => 'REGISTERED',
+                'createdAt' => '2026-10-01T09:00:00+07:00',
+            ], 200),
+        ]);
+
         $response = $this->withJwt('TL')->postJson('/api/v1/tasks', [
             'module_id' => $this->module->id,
             'task_code' => 'TSK-TEST-01',

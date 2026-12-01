@@ -88,15 +88,15 @@ class TaskController extends Controller
 
         $data = $request->validated();
 
-        // Project Guard: Module's project must be REGISTERED in D-1
+        // Project Guard: Module's project must be REGISTERED in D-1 (fail-closed 503 if upstream unreachable)
         $module = Module::findOrFail($data['module_id']);
         $guard = $this->integrationService->guardD1ProjectStatus($module->project_id, $request->bearerToken());
         if (!$guard['allowed']) {
             return response()->json([
                 'status' => 'error',
-                'code' => 'PROJECT_NOT_REGISTERED',
+                'code' => $guard['code'] ?? 'PROJECT_NOT_REGISTERED',
                 'message' => $guard['message'],
-            ], 422);
+            ], $guard['httpStatus'] ?? 422);
         }
 
         $data['status'] = TaskStatus::DRAFT;

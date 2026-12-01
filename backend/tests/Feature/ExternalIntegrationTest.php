@@ -119,6 +119,16 @@ class ExternalIntegrationTest extends TestCase
     {
         $projectId = 'PROJ-ERP-01';
 
+        Http::fake([
+            "*/projects/{$projectId}" => Http::response([
+                'projectId' => $projectId,
+                'canonicalCode' => $projectId,
+                'projectName' => 'ERP Anaheim Nimbus Tasklist & Agile',
+                'status' => 'REGISTERED',
+                'createdAt' => '2026-10-01T09:00:00+07:00',
+            ], 200),
+        ]);
+
         // 1. Project Details
         $response = $this->withJwt('TL')
             ->getJson("/api/v1/projects/{$projectId}");
@@ -206,6 +216,19 @@ class ExternalIntegrationTest extends TestCase
      */
     public function test_get_project_detail_with_stats(): void
     {
+        Http::fake([
+            '*/projects/PROJ-ERP-01' => Http::response([
+                'projectId' => 'PROJ-ERP-01',
+                'canonicalCode' => 'PROJ-ERP-01',
+                'projectName' => 'ERP Anaheim Nimbus Tasklist & Agile',
+                'clientId' => 'CLI-001',
+                'clientName' => 'PT. Anaheim Nimbus Universal',
+                'status' => 'REGISTERED',
+                'active' => true,
+                'createdAt' => '2026-10-01T09:00:00+07:00',
+            ], 200),
+        ]);
+
         $response = $this->withJwt('TL')
             ->getJson('/api/v1/projects/PROJ-ERP-01');
 

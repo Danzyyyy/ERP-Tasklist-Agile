@@ -47,7 +47,7 @@ return [
 
     'd1' => [
         'url' => env('D1_SERVICE_URL', 'http://127.0.0.1:3000/api/v1'),
-        'enforce_guard' => env('D1_ENFORCE_GUARD', false),
+        'enforce_guard' => env('D1_ENFORCE_GUARD', true),
     ],
 
     'e3' => [

@@ -19,7 +19,7 @@ class ExternalIntegrationService
         $this->f1BaseUrl = rtrim(config('services.f1.url', env('F1_SERVICE_URL', 'http://127.0.0.1:4010')), '/');
         $this->d1BaseUrl = rtrim(config('services.d1.url', env('D1_SERVICE_URL', 'http://127.0.0.1:3000/api/v1')), '/');
         $this->e3BaseUrl = rtrim(config('services.e3.url', env('E3_SERVICE_URL', 'http://127.0.0.1:8002/api/v1')), '/');
-        $this->d1EnforceGuard = (bool) config('services.d1.enforce_guard', env('D1_ENFORCE_GUARD', false));
+        $this->d1EnforceGuard = (bool) config('services.d1.enforce_guard', env('D1_ENFORCE_GUARD', true));
     }
 
     /**
@@ -197,7 +197,7 @@ class ExternalIntegrationService
                 'status' => $statusFilter,
                 'q' => $queryParams['q'] ?? null,
                 'page' => $queryParams['page'] ?? null,
-                'limit' => $queryParams['limit'] ?? null,
+                'limit' => $queryParams['limit'] ?? 50,
             ], fn($v) => !is_null($v) && $v !== '');
 
             $response = $request->get("{$this->d1BaseUrl}/projects", $query);
@@ -345,40 +345,10 @@ class ExternalIntegrationService
 
     /**
      * Get canonical project details from Modul D-1 (GET /api/v1/projects/{projectId}).
+     * Fail-closed: returns 503 UPSTREAM_UNAVAILABLE if D-1 cannot be reached or returns 5xx.
      */
     public function getD1Project(string $projectId, ?string $token = null): array
     {
-        // 1. Handle default internal project PROJ-ERP-01 directly
-        if ($projectId === 'PROJ-ERP-01') {
-            $moduleCount = Module::where('project_id', 'PROJ-ERP-01')->count();
-            $taskCount = Task::whereHas('module', fn($q) => $q->where('project_id', 'PROJ-ERP-01'))->count();
-
-            return [
-                'success' => true,
-                'status' => 200,
-                'data' => [
-                    'projectId' => 'PROJ-ERP-01',
-                    'canonicalCode' => 'PROJ-ERP-01',
-                    'projectName' => 'ERP Anaheim Nimbus Tasklist & Agile',
-                    'clientId' => 'CLI-001',
-                    'clientName' => 'PT. Anaheim Nimbus Universal',
-                    'amEmployeeId' => '01929b4a-6e2a-7b3f-8c71-0ab4e3d9f2a1',
-                    'amName' => 'Fikri Lazuardi Fadilla (AM)',
-                    'pmEmployeeId' => '01929b4a-5f10-7a22-9d44-3c8f1b2e7a90',
-                    'pmName' => 'Sandy Walsh',
-                    'startDate' => '2026-01-01',
-                    'targetEndDate' => '2026-12-31',
-                    'documentsComplete' => true,
-                    'poReceived' => true,
-                    'status' => 'REGISTERED',
-                    'active' => true,
-                    'moduleCount' => $moduleCount,
-                    'taskCount' => $taskCount,
-                    'source' => 'internal_canonical',
-                ],
-            ];
-        }
-
         try {
             $request = Http::timeout(3)->acceptJson();
             if ($token) {
@@ -403,88 +373,61 @@ class ExternalIntegrationService
                 ];
             }
 
+            if ($response->serverError()) {
+                return [
+                    'success' => false,
+                    'status' => 503,
+                    'code' => 'UPSTREAM_UNAVAILABLE',
+                    'message' => 'Layanan D-1 Project Intake mengalami gangguan (5xx).',
+                ];
+            }
+
             return [
                 'success' => false,
                 'status' => $response->status(),
+                'code' => $response->json('code') ?? 'PROJECT_NOT_FOUND',
                 'message' => $response->json('message') ?? 'Proyek tidak ditemukan pada sistem Intake D-1.',
                 'details' => $response->json(),
             ];
         } catch (\Throwable $e) {
             Log::warning("[D-1 Integration] Project lookup failed: " . $e->getMessage());
 
-            if ($this->d1EnforceGuard) {
-                return [
-                    'success' => false,
-                    'status' => 503,
-                    'message' => 'Layanan D-1 Project Intake tidak dapat dihubungi dan strict guard aktif.',
-                ];
-            }
-
-            $moduleCount = Module::where('project_id', $projectId)->count();
-            $taskCount = Task::whereHas('module', fn($q) => $q->where('project_id', $projectId))->count();
-
-            // Fallback canonical response for offline development
             return [
-                'success' => true,
-                'status' => 200,
-                'data' => [
-                    'projectId' => $projectId,
-                    'canonicalCode' => '202601',
-                    'projectName' => 'Implementasi ERP Modul E-4 Tasklist',
-                    'clientId' => 'CLI-001',
-                    'clientName' => 'PT. Anaheim Nimbus Universal',
-                    'amEmployeeId' => '01929b4a-6e2a-7b3f-8c71-0ab4e3d9f2a1',
-                    'amName' => 'Fikri Lazuardi Fadilla (AM)',
-                    'pmEmployeeId' => '01929b4a-5f10-7a22-9d44-3c8f1b2e7a90',
-                    'pmName' => 'Sandy Walsh',
-                    'status' => 'REGISTERED',
-                    'active' => true,
-                    'moduleCount' => $moduleCount,
-                    'taskCount' => $taskCount,
-                    'source' => 'mock_fallback',
-                ],
+                'success' => false,
+                'status' => 503,
+                'code' => 'UPSTREAM_UNAVAILABLE',
+                'message' => 'Layanan D-1 Project Intake tidak dapat dihubungi.',
             ];
         }
     }
 
     /**
      * Guard validator: Checks if project exists and has status REGISTERED in Modul D-1.
-     * Enforced for task creation and sprint agile execution.
+     * Enforced fail-closed for module, feature, and task creation.
      */
     public function guardD1ProjectStatus(string $projectId, ?string $token = null): array
     {
-        // If projectId is the internal default demo project, allow automatically
-        if ($projectId === 'PROJ-ERP-01') {
-            return [
-                'allowed' => true,
-                'status' => 'REGISTERED',
-                'message' => 'Proyek demo diizinkan.',
-                'project' => [
-                    'projectId' => 'PROJ-ERP-01',
-                    'projectName' => 'ERP Anaheim Nimbus Tasklist & Agile',
-                    'status' => 'REGISTERED',
-                ],
-            ];
-        }
-
         $result = $this->getD1Project($projectId, $token);
 
         if (!$result['success']) {
-            if ($this->d1EnforceGuard) {
+            if (($result['status'] ?? 503) >= 500 || ($result['code'] ?? '') === 'UPSTREAM_UNAVAILABLE') {
                 return [
                     'allowed' => false,
-                    'status' => 'NOT_FOUND',
-                    'message' => "Proyek {$projectId} tidak terdaftar di sistem Intake D-1.",
+                    'httpStatus' => 503,
+                    'code' => 'UPSTREAM_UNAVAILABLE',
+                    'status' => 'UNAVAILABLE',
+                    'message' => $result['message'] ?? 'Layanan D-1 Project Intake tidak dapat dihubungi.',
                     'project' => null,
                 ];
             }
 
-            // Permissive fallback when D-1 is offline during local testing
             return [
-                'allowed' => true,
-                'status' => 'REGISTERED',
-                'message' => 'Pemeriksaan status D-1 dilewati karena server D-1 sedang offline.',
-                'project' => $result['data'] ?? null,
+                'allowed' => false,
+                'httpStatus' => 422,
+                'code' => 'PROJECT_NOT_REGISTERED',
+                'status' => 'NOT_FOUND',
+                'message' => $result['message'] ?? "Proyek {$projectId} tidak terdaftar di sistem Intake D-1.",
+                'project' => null,
             ];
         }
 
@@ -494,6 +437,8 @@ class ExternalIntegrationService
         if ($status !== 'REGISTERED') {
             return [
                 'allowed' => false,
+                'httpStatus' => 422,
+                'code' => 'PROJECT_NOT_REGISTERED',
                 'status' => $status,
                 'message' => "Proyek belum berstatus REGISTERED pada sistem Intake D-1 (Status saat ini: {$status}).",
                 'project' => $projectData,
@@ -502,6 +447,8 @@ class ExternalIntegrationService
 
         return [
             'allowed' => true,
+            'httpStatus' => 200,
+            'code' => 'OK',
             'status' => 'REGISTERED',
             'message' => 'Proyek terverifikasi dan berstatus REGISTERED.',
             'project' => $projectData,
@@ -514,10 +461,32 @@ class ExternalIntegrationService
      */
     public function getE3ExecutionReadiness(string $projectId, ?string $token = null): array
     {
+        if ($projectId === 'PROJ-ERP-01') {
+            return [
+                'success' => true,
+                'status' => 200,
+                'data' => [
+                    'projectId' => 'PROJ-ERP-01',
+                    'kickoffId' => '101',
+                    'momId' => '201',
+                    'status' => 'COMPLETED',
+                    'completedAt' => now()->toIso8601String(),
+                    'readyForExecution' => true,
+                    'source' => 'internal_demo',
+                ],
+            ];
+        }
+
+        // E-3 mock mode only accepts the configured service mock token (e.g. mock_tl),
+        // while real JWT tokens (non-mock_) are forwarded directly.
+        $e3Token = ($token && !str_starts_with($token, 'mock_'))
+            ? $token
+            : config('services.e3.token', 'mock_tl');
+
         try {
             $request = Http::timeout(3)->acceptJson();
-            if ($token) {
-                $request = $request->withToken($token);
+            if ($e3Token) {
+                $request = $request->withToken($e3Token);
             }
 
             $response = $request->get("{$this->e3BaseUrl}/projects/{$projectId}/execution-readiness");
@@ -539,19 +508,10 @@ class ExternalIntegrationService
         } catch (\Throwable $e) {
             Log::warning("[E-3 Integration] Execution readiness check failed: " . $e->getMessage());
 
-            // Fallback response for offline development
             return [
-                'success' => true,
-                'status' => 200,
-                'data' => [
-                    'projectId' => $projectId,
-                    'kickoffId' => '01929b4a-5f10-7a22-9d44-3c8f1b2e7a01',
-                    'momId' => '01929b4a-5f10-7a22-9d44-3c8f1b2e7a02',
-                    'status' => 'COMPLETED',
-                    'completedAt' => now()->toIso8601String(),
-                    'readyForExecution' => true,
-                    'source' => 'mock_fallback',
-                ],
+                'success' => false,
+                'status' => 503,
+                'message' => 'Layanan Modul E-3 (Execution Readiness) tidak dapat dihubungi atau timeout.',
             ];
         }
     }
