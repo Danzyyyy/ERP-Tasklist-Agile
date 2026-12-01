@@ -45,7 +45,7 @@ class ExternalIntegrationTest extends TestCase
         $accountId = '01929b4a-6e2a-7b3f-8c71-0ab4e3d9f2a1';
 
         // English path
-        $responseEn = $this->withHeader('Authorization', 'Bearer mock_tl')
+        $responseEn = $this->withJwt('TL')
             ->getJson("/api/v1/identity/accounts/{$accountId}");
 
         $responseEn->assertStatus(200)
@@ -56,7 +56,7 @@ class ExternalIntegrationTest extends TestCase
             ]);
 
         // Indonesian alias path
-        $responseId = $this->withHeader('Authorization', 'Bearer mock_tl')
+        $responseId = $this->withJwt('TL')
             ->getJson("/api/v1/identitas/akun/{$accountId}");
 
         $responseId->assertStatus(200)
@@ -71,7 +71,7 @@ class ExternalIntegrationTest extends TestCase
         $accountId = '01929b4a-6e2a-7b3f-8c71-0ab4e3d9f2a1';
 
         // English path
-        $responseEn = $this->withHeader('Authorization', 'Bearer mock_tl')
+        $responseEn = $this->withJwt('TL')
             ->getJson("/api/v1/accounts/{$accountId}/role");
 
         $responseEn->assertStatus(200)
@@ -82,7 +82,7 @@ class ExternalIntegrationTest extends TestCase
             ]);
 
         // Indonesian alias path
-        $responseId = $this->withHeader('Authorization', 'Bearer mock_tl')
+        $responseId = $this->withJwt('TL')
             ->getJson("/api/v1/akun/{$accountId}/peran");
 
         $responseId->assertStatus(200)
@@ -96,7 +96,7 @@ class ExternalIntegrationTest extends TestCase
     {
         $projectId = 'PROJ-ERP-01';
 
-        $response = $this->withHeader('Authorization', 'Bearer mock_tl')
+        $response = $this->withJwt('TL')
             ->getJson("/api/v1/projects/{$projectId}/execution-readiness");
 
         $response->assertStatus(200)
@@ -120,7 +120,7 @@ class ExternalIntegrationTest extends TestCase
         $projectId = 'PROJ-ERP-01';
 
         // 1. Project Details
-        $response = $this->withHeader('Authorization', 'Bearer mock_tl')
+        $response = $this->withJwt('TL')
             ->getJson("/api/v1/projects/{$projectId}");
 
         $response->assertStatus(200)
@@ -132,7 +132,7 @@ class ExternalIntegrationTest extends TestCase
             ]);
 
         // 2. Guard Check
-        $guardResponse = $this->withHeader('Authorization', 'Bearer mock_tl')
+        $guardResponse = $this->withJwt('TL')
             ->getJson("/api/v1/projects/{$projectId}/guard");
 
         $guardResponse->assertStatus(200)
@@ -146,7 +146,7 @@ class ExternalIntegrationTest extends TestCase
      */
     public function test_get_projects_list_endpoint(): void
     {
-        $response = $this->withHeader('Authorization', 'Bearer mock_tl')
+        $response = $this->withJwt('TL')
             ->getJson('/api/v1/projects');
 
         $response->assertStatus(200)
@@ -179,7 +179,7 @@ class ExternalIntegrationTest extends TestCase
     public function test_get_projects_list_with_query_filter(): void
     {
         // 1. Filter by status
-        $responseStatus = $this->withHeader('Authorization', 'Bearer mock_tl')
+        $responseStatus = $this->withJwt('TL')
             ->getJson('/api/v1/projects?status=REGISTERED');
 
         $responseStatus->assertStatus(200)
@@ -190,7 +190,7 @@ class ExternalIntegrationTest extends TestCase
         }
 
         // 2. Search query filter
-        $responseSearch = $this->withHeader('Authorization', 'Bearer mock_tl')
+        $responseSearch = $this->withJwt('TL')
             ->getJson('/api/v1/projects?q=Nimbus');
 
         $responseSearch->assertStatus(200)
@@ -206,7 +206,7 @@ class ExternalIntegrationTest extends TestCase
      */
     public function test_get_project_detail_with_stats(): void
     {
-        $response = $this->withHeader('Authorization', 'Bearer mock_tl')
+        $response = $this->withJwt('TL')
             ->getJson('/api/v1/projects/PROJ-ERP-01');
 
         $response->assertStatus(200)

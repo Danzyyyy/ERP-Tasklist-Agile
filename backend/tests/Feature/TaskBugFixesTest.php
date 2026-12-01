@@ -45,7 +45,7 @@ class TaskBugFixesTest extends TestCase
         ]);
 
         // Coba ubah kembali ke DEVELOPMENT
-        $response = $this->withHeader('Authorization', 'Bearer mock_tl')
+        $response = $this->withJwt('TL')
             ->patchJson("/api/v1/tasks/{$task->id}/status", [
                 'status' => 'DEVELOPMENT',
             ]);
@@ -72,7 +72,7 @@ class TaskBugFixesTest extends TestCase
             'is_tl_signed' => true,
         ]);
 
-        $response = $this->withHeader('Authorization', 'Bearer mock_tl')
+        $response = $this->withJwt('TL')
             ->postJson("/api/v1/tasks/{$task->id}/reviews", [
                 'review_type' => 'CODE_REVIEW',
                 'result' => 'REJECTED',
@@ -100,7 +100,7 @@ class TaskBugFixesTest extends TestCase
             'assignee_name' => 'Ariel',
         ]);
 
-        $response = $this->withHeader('Authorization', 'Bearer mock_tl')
+        $response = $this->withJwt('TL')
             ->patchJson("/api/v1/tasks/{$task->id}/assign", [
                 'assignee_id' => '01926df4-0005-7000-8000-000000000005',
                 'assignee_name' => 'Muhamad Fajri',
@@ -129,7 +129,7 @@ class TaskBugFixesTest extends TestCase
         ]);
 
         // Developer mencoba memindahkan kembali ke DEVELOPMENT
-        $response = $this->withHeader('Authorization', 'Bearer mock_dev')
+        $response = $this->withJwt('EMPLOYEE')
             ->patchJson("/api/v1/tasks/{$taskInReview->id}/status", [
                 'status' => 'DEVELOPMENT',
             ]);
@@ -155,7 +155,7 @@ class TaskBugFixesTest extends TestCase
             'assignee_name' => 'Ariel',
         ]);
 
-        $response = $this->withHeader('Authorization', 'Bearer mock_dev')
+        $response = $this->withJwt('EMPLOYEE')
             ->patchJson("/api/v1/tasks/{$task->id}/status", [
                 'status' => 'DONE',
             ]);
@@ -182,7 +182,7 @@ class TaskBugFixesTest extends TestCase
         ]);
 
         // Developer mencoba menolak (reject) testing
-        $response = $this->withHeader('Authorization', 'Bearer mock_dev')
+        $response = $this->withJwt('EMPLOYEE')
             ->postJson("/api/v1/tasks/{$task->id}/reviews", [
                 'review_type' => 'TESTING',
                 'result' => 'REJECTED',
@@ -199,7 +199,7 @@ class TaskBugFixesTest extends TestCase
      */
     public function test_non_tl_pm_cannot_create_module_403(): void
     {
-        $response = $this->withHeader('Authorization', 'Bearer mock_dev')
+        $response = $this->withJwt('EMPLOYEE')
             ->postJson('/api/v1/modules', [
                 'project_id' => 'PROJ-ERP-01',
                 'code' => 'MOD-DEV-ILLEGAL',
@@ -215,7 +215,7 @@ class TaskBugFixesTest extends TestCase
      */
     public function test_non_tl_pm_cannot_create_task_403(): void
     {
-        $response = $this->withHeader('Authorization', 'Bearer mock_dev')
+        $response = $this->withJwt('EMPLOYEE')
             ->postJson('/api/v1/tasks', [
                 'module_id' => $this->module->id,
                 'task_code' => 'TSK-ILLEGAL',
@@ -245,7 +245,7 @@ class TaskBugFixesTest extends TestCase
             'status' => TaskStatus::DRAFT,
         ]);
 
-        $response = $this->withHeader('Authorization', 'Bearer mock_pm')
+        $response = $this->withJwt('PM')
             ->patchJson("/api/v1/tasks/{$task->id}/assign", [
                 'assignee_id' => '01926df4-0003-7000-8000-000000000003',
                 'assignee_name' => 'Ariel',
@@ -272,7 +272,7 @@ class TaskBugFixesTest extends TestCase
         ]);
 
         // Developer Ariel (id: ...0003) mencoba menugaskan Fajri (id: ...0005)
-        $response = $this->withHeader('Authorization', 'Bearer mock_dev')
+        $response = $this->withJwt('EMPLOYEE')
             ->patchJson("/api/v1/tasks/{$task->id}/assign", [
                 'assignee_id' => '01926df4-0005-7000-8000-000000000005',
                 'assignee_name' => 'Muhamad Fajri',

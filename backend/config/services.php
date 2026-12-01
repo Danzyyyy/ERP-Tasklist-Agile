@@ -42,6 +42,7 @@ return [
     */
     'f1' => [
         'url' => env('F1_SERVICE_URL', 'http://127.0.0.1:4010'),
+        'jwt_secret' => env('F1_JWT_SECRET'),
     ],
 
     'd1' => [
@@ -51,6 +52,7 @@ return [
 
     'e3' => [
         'url' => env('E3_SERVICE_URL', 'http://127.0.0.1:8002/api/v1'),
+        'token' => env('E3_SERVICE_TOKEN', 'mock_tl'),
     ],
 
 ];

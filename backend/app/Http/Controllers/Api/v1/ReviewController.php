@@ -40,8 +40,8 @@ class ReviewController extends Controller
         $reviewType = ReviewType::from($request->input('review_type'));
         $result = ReviewResult::from($request->input('result'));
 
-        // Role Guard: Developer cannot submit code review or testing
-        if ($userRole === 'DEVELOPER') {
+        // Role Guard: Assignee / Developer cannot submit code review or testing
+        if (in_array($userRole, ['ASSIGNEE', 'DEVELOPER'], true)) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Akses ditolak. Peran Developer tidak berwenang mencatat hasil pemeriksaan Code Review atau Testing.',

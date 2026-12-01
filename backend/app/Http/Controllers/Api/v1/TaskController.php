@@ -154,8 +154,8 @@ class TaskController extends Controller
 
         $targetStatus = TaskStatus::from($request->input('status'));
 
-        // Role Guard: Developer restrictions
-        if ($userRole === 'DEVELOPER') {
+        // Role Guard: Assignee / Developer restrictions
+        if (in_array($userRole, ['ASSIGNEE', 'DEVELOPER'], true)) {
             // Developer cannot transition to DONE directly
             if ($targetStatus === TaskStatus::DONE) {
                 return response()->json([
@@ -239,8 +239,8 @@ class TaskController extends Controller
             ], 422);
         }
 
-        // Role Guard: Developer can only assign themselves; TL & PM can assign anyone
-        if ($userRole === 'DEVELOPER') {
+        // Role Guard: Assignee / Developer can only assign themselves; TL & PM can assign anyone
+        if (in_array($userRole, ['ASSIGNEE', 'DEVELOPER'], true)) {
             if ($request->input('assignee_id') !== ($authUser['id'] ?? '')) {
                 return response()->json([
                     'status' => 'error',

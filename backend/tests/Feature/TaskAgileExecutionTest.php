@@ -36,9 +36,7 @@ class TaskAgileExecutionTest extends TestCase
      */
     public function test_task_creation_initializes_draft_and_dual_approvals(): void
     {
-        $response = $this->withHeaders([
-            'Authorization' => 'Bearer mock_tl',
-        ])->postJson('/api/v1/tasks', [
+        $response = $this->withJwt('TL')->postJson('/api/v1/tasks', [
             'module_id' => $this->module->id,
             'task_code' => 'TSK-TEST-01',
             'title' => 'Buat arsitektur backend',
@@ -86,9 +84,7 @@ class TaskAgileExecutionTest extends TestCase
         TaskApproval::create(['task_id' => $task->id, 'role' => UserRole::PROJECT_MANAGER->value, 'status' => ApprovalStatus::PENDING]);
 
         // Step 1: TL Approves
-        $tlResponse = $this->withHeaders([
-            'Authorization' => 'Bearer mock_tl',
-        ])->postJson("/api/v1/tasks/{$task->id}/approvals", [
+        $tlResponse = $this->withJwt('TL')->postJson("/api/v1/tasks/{$task->id}/approvals", [
             'status' => 'APPROVED',
             'notes' => 'Disetujui dari sisi teknis.',
         ]);
@@ -98,9 +94,7 @@ class TaskAgileExecutionTest extends TestCase
         $this->assertEquals(TaskStatus::DRAFT, $task->fresh()->status);
 
         // Step 2: PM Approves
-        $pmResponse = $this->withHeaders([
-            'Authorization' => 'Bearer mock_pm',
-        ])->postJson("/api/v1/tasks/{$task->id}/approvals", [
+        $pmResponse = $this->withJwt('PM')->postJson("/api/v1/tasks/{$task->id}/approvals", [
             'status' => 'APPROVED',
             'notes' => 'Disetujui dari sisi alokasi waktu dan anggaran.',
         ]);
@@ -127,9 +121,7 @@ class TaskAgileExecutionTest extends TestCase
             'assignee_name' => 'Ariel',
         ]);
 
-        $response = $this->withHeaders([
-            'Authorization' => 'Bearer mock_tl',
-        ])->postJson("/api/v1/tasks/{$task->id}/reviews", [
+        $response = $this->withJwt('TL')->postJson("/api/v1/tasks/{$task->id}/reviews", [
             'review_type' => 'CODE_REVIEW',
             'result' => 'REJECTED',
             'notes' => 'Ada vulnerability pada validasi input.',
@@ -159,22 +151,16 @@ class TaskAgileExecutionTest extends TestCase
         ]);
 
         // Attempting TL signoff without PM verification must fail
-        $tlFailResponse = $this->withHeaders([
-            'Authorization' => 'Bearer mock_tl',
-        ])->patchJson("/api/v1/tasks/{$task->id}/tl-signoff");
+        $tlFailResponse = $this->withJwt('TL')->patchJson("/api/v1/tasks/{$task->id}/tl-signoff");
         $tlFailResponse->assertStatus(422);
 
         // Step 1: PM verifies checklist
-        $pmResponse = $this->withHeaders([
-            'Authorization' => 'Bearer mock_pm',
-        ])->patchJson("/api/v1/tasks/{$task->id}/pm-verify");
+        $pmResponse = $this->withJwt('PM')->patchJson("/api/v1/tasks/{$task->id}/pm-verify");
         $pmResponse->assertStatus(200);
         $this->assertTrue($task->fresh()->is_pm_verified);
 
         // Step 2: TL signs off
-        $tlSuccessResponse = $this->withHeaders([
-            'Authorization' => 'Bearer mock_tl',
-        ])->patchJson("/api/v1/tasks/{$task->id}/tl-signoff");
+        $tlSuccessResponse = $this->withJwt('TL')->patchJson("/api/v1/tasks/{$task->id}/tl-signoff");
         $tlSuccessResponse->assertStatus(200);
 
         $fresh = $task->fresh();
@@ -210,9 +196,7 @@ class TaskAgileExecutionTest extends TestCase
         ]);
 
         // Total = 40h, Done = 10h -> Progress = (10 / 40) * 100 = 25.00%
-        $response = $this->withHeaders([
-            'Authorization' => 'Bearer mock_tl',
-        ])->getJson('/api/v1/projects/PROJ-ERP-01/deliverable-progress');
+        $response = $this->withJwt('TL')->getJson('/api/v1/projects/PROJ-ERP-01/deliverable-progress');
 
         $response->assertStatus(200)
             ->assertJson([
@@ -242,9 +226,7 @@ class TaskAgileExecutionTest extends TestCase
             'status' => TaskStatus::DRAFT,
         ]);
 
-        $response = $this->withHeaders([
-            'Authorization' => 'Bearer mock_dev',
-        ])->postJson("/api/v1/tasks/{$task->id}/approvals", [
+        $response = $this->withJwt('EMPLOYEE')->postJson("/api/v1/tasks/{$task->id}/approvals", [
             'status' => 'APPROVED',
         ]);
 
@@ -272,9 +254,7 @@ class TaskAgileExecutionTest extends TestCase
         TaskApproval::create(['task_id' => $task->id, 'role' => UserRole::TECHNICAL_LEAD->value, 'status' => ApprovalStatus::PENDING]);
         TaskApproval::create(['task_id' => $task->id, 'role' => UserRole::PROJECT_MANAGER->value, 'status' => ApprovalStatus::PENDING]);
 
-        $response = $this->withHeaders([
-            'Authorization' => 'Bearer mock_pm',
-        ])->postJson("/api/v1/tasks/{$task->id}/approvals", [
+        $response = $this->withJwt('PM')->postJson("/api/v1/tasks/{$task->id}/approvals", [
             'decision' => 'REJECTED',
             'notes' => 'Estimasi waktu terlalu singkat, revisi kembali.',
         ]);
@@ -301,9 +281,7 @@ class TaskAgileExecutionTest extends TestCase
             'status' => TaskStatus::RELEASED,
         ]);
 
-        $response = $this->withHeaders([
-            'Authorization' => 'Bearer mock_dev',
-        ])->patchJson("/api/v1/tasks/{$task->id}/status", [
+        $response = $this->withJwt('EMPLOYEE')->patchJson("/api/v1/tasks/{$task->id}/status", [
             'status' => 'DEVELOPMENT',
         ]);
 
@@ -327,9 +305,7 @@ class TaskAgileExecutionTest extends TestCase
             'is_pm_verified' => true,
         ]);
 
-        $response = $this->withHeaders([
-            'Authorization' => 'Bearer mock_pm',
-        ])->patchJson("/api/v1/tasks/{$task->id}/tl-signoff");
+        $response = $this->withJwt('PM')->patchJson("/api/v1/tasks/{$task->id}/tl-signoff");
 
         $response->assertStatus(403)
             ->assertJson([
@@ -354,9 +330,7 @@ class TaskAgileExecutionTest extends TestCase
             'is_pm_verified' => true,
         ]);
 
-        $response = $this->withHeaders([
-            'Authorization' => 'Bearer mock_tl',
-        ])->patchJson("/api/v1/tasks/{$task->id}/sign-off-done");
+        $response = $this->withJwt('TL')->patchJson("/api/v1/tasks/{$task->id}/sign-off-done");
 
         $response->assertStatus(200);
         $fresh = $task->fresh();
@@ -375,9 +349,7 @@ class TaskAgileExecutionTest extends TestCase
             'name' => 'Empty Project Module',
         ]);
 
-        $response = $this->withHeaders([
-            'Authorization' => 'Bearer mock_tl',
-        ])->getJson('/api/v1/projects/PROJ-EMPTY-01/deliverable-progress');
+        $response = $this->withJwt('TL')->getJson('/api/v1/projects/PROJ-EMPTY-01/deliverable-progress');
 
         $response->assertStatus(200)
             ->assertJson([
