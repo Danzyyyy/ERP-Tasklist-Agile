@@ -9,13 +9,20 @@ use App\Enums\TaskStatus;
 use App\Enums\UserRole;
 use App\Models\Task;
 use App\Models\TaskApproval;
+use App\Models\TaskPmChecklist;
 use App\Models\TaskReviewLog;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class TaskStateMachineService
 {
+    public function __construct(
+        protected ExternalIntegrationService $integrationService
+    ) {}
+
     /**
-     * Initialize dual-approval records for newly created task.
+     * Initialize dual-approval and PM checklist records for newly created task.
      */
     public function initiateApprovals(Task $task): void
     {
@@ -28,6 +35,21 @@ class TaskStateMachineService
             ['task_id' => $task->id, 'role' => UserRole::PROJECT_MANAGER->value],
             ['status' => ApprovalStatus::PENDING]
         );
+
+        $this->initiatePmChecklists($task);
+    }
+
+    /**
+     * Initialize the 3 standard PM verification checklist sub-items.
+     */
+    public function initiatePmChecklists(Task $task): void
+    {
+        foreach (TaskPmChecklist::DEFAULT_ITEMS as $itemKey => $label) {
+            TaskPmChecklist::firstOrCreate(
+                ['task_id' => $task->id, 'item_key' => $itemKey],
+                ['label' => $label, 'is_checked' => false]
+            );
+        }
     }
 
     /**
@@ -39,53 +61,89 @@ class TaskStateMachineService
         string $actionStatus,
         ?string $approverId,
         ?string $approverName,
-        ?string $notes = null
+        ?string $notes = null,
+        ?string $token = null
     ): TaskApproval {
-        if ($task->status === TaskStatus::DONE) {
+        if (in_array($task->status, [TaskStatus::DONE, TaskStatus::CANCELLED], true)) {
             throw ValidationException::withMessages([
-                'status' => ['Persetujuan rilis tidak dapat diubah untuk tugas yang telah berstatus DONE.']
+                'status' => ['Persetujuan rilis tidak dapat diubah untuk tugas yang telah berstatus DONE atau CANCELLED.']
             ]);
         }
 
-        if (!in_array($role, [UserRole::TECHNICAL_LEAD->value, UserRole::PROJECT_MANAGER->value])) {
+        if (!in_array($role, [UserRole::TECHNICAL_LEAD->value, UserRole::PROJECT_MANAGER->value], true)) {
             throw ValidationException::withMessages([
                 'role' => ['Hanya peran Technical Lead dan Project Manager yang berwenang memberikan persetujuan rilis.']
             ]);
         }
 
-        $approval = TaskApproval::where('task_id', $task->id)
-            ->where('role', $role)
-            ->firstOrFail();
+        return DB::transaction(function () use ($task, $role, $actionStatus, $approverId, $approverName, $notes, $token) {
+            $approval = TaskApproval::where('task_id', $task->id)
+                ->where('role', $role)
+                ->firstOrFail();
 
-        $statusEnum = ApprovalStatus::from($actionStatus);
+            $statusEnum = ApprovalStatus::from($actionStatus);
 
-        $approval->update([
-            'status' => $statusEnum,
-            'approver_id' => $approverId,
-            'approver_name' => $approverName,
-            'notes' => $notes,
-            'actioned_at' => now(),
-        ]);
+            $approval->update([
+                'status' => $statusEnum,
+                'approver_id' => $approverId,
+                'approver_name' => $approverName,
+                'notes' => $notes,
+                'actioned_at' => now(),
+            ]);
 
-        if ($statusEnum === ApprovalStatus::REJECTED) {
-            $task->update(['status' => TaskStatus::DRAFT]);
+            if ($statusEnum === ApprovalStatus::REJECTED) {
+                $task->update(['status' => TaskStatus::TODO]);
+                $task->unsetRelation('approvals');
+                return $approval->fresh();
+            }
+
+            // Check if both TL and PM have APPROVED
+            $allApprovals = TaskApproval::where('task_id', $task->id)->get();
+            $isTlApproved = $allApprovals->firstWhere('role', UserRole::TECHNICAL_LEAD->value)?->status === ApprovalStatus::APPROVED;
+            $isPmApproved = $allApprovals->firstWhere('role', UserRole::PROJECT_MANAGER->value)?->status === ApprovalStatus::APPROVED;
+
+            if ($isTlApproved && $isPmApproved) {
+                $task->loadMissing('module');
+                $projectId = $task->module?->project_id;
+
+                if ($projectId) {
+                    $readiness = $this->integrationService->getE3ExecutionReadiness($projectId, $token);
+
+                    if (!$readiness['success']) {
+                        $statusCode = $readiness['status'] ?? 503;
+                        if ($statusCode >= 500) {
+                            throw new HttpResponseException(response()->json([
+                                'status' => 'error',
+                                'message' => $readiness['message'] ?? 'Layanan Modul E-3 tidak tersedia.',
+                            ], 503));
+                        }
+
+                        throw ValidationException::withMessages([
+                            'execution_readiness' => [$readiness['message'] ?? 'Validasi kesiapan eksekusi Modul E-3 gagal.'],
+                        ]);
+                    }
+
+                    if (!($readiness['data']['readyForExecution'] ?? false)) {
+                        throw ValidationException::withMessages([
+                            'execution_readiness' => ['Tugas tidak dapat dirilis karena Kickoff / MoM proyek pada Modul E-3 belum selesai (readyForExecution: false).'],
+                        ]);
+                    }
+                }
+
+                // Task remains in TODO column; releaseState attribute reflects RELEASED
+                if ($task->status !== TaskStatus::TODO) {
+                    $task->update(['status' => TaskStatus::TODO]);
+                }
+            }
+
+            $task->unsetRelation('approvals');
+
             return $approval->fresh();
-        }
-
-        // Check if both TL and PM have APPROVED
-        $allApprovals = TaskApproval::where('task_id', $task->id)->get();
-        $isTlApproved = $allApprovals->firstWhere('role', UserRole::TECHNICAL_LEAD->value)?->status === ApprovalStatus::APPROVED;
-        $isPmApproved = $allApprovals->firstWhere('role', UserRole::PROJECT_MANAGER->value)?->status === ApprovalStatus::APPROVED;
-
-        if ($isTlApproved && $isPmApproved) {
-            $task->update(['status' => TaskStatus::RELEASED]);
-        }
-
-        return $approval->fresh();
+        });
     }
 
     /**
-     * Transition task through the 5-column Kanban lifecycle.
+     * Transition task through the 4-column Kanban lifecycle (TODO, IN_PROGRESS, IN_REVIEW, DONE).
      */
     public function transitionStatus(
         Task $task,
@@ -93,31 +151,35 @@ class TaskStateMachineService
         ?string $assigneeId = null,
         ?string $assigneeName = null
     ): Task {
-        // Enforce rule: Terminal state protection - DONE tasks cannot move to another status
-        if ($task->status === TaskStatus::DONE) {
+        // Enforce rule: Terminal state protection - DONE and CANCELLED tasks cannot move
+        if (in_array($task->status, [TaskStatus::DONE, TaskStatus::CANCELLED], true)) {
             throw ValidationException::withMessages([
                 'status' => ['Tugas yang telah berstatus DONE bersifat final dan tidak dapat diubah kembali ke fase lain.']
             ]);
         }
 
-        // Enforce rule: DRAFT task cannot move directly on Kanban before being RELEASED via Dual-Approval
-        if ($task->status === TaskStatus::DRAFT) {
+        // Enforce rule: Unreleased TODO tasks (releaseState !== RELEASED) cannot move on Kanban
+        if ($task->status === TaskStatus::TODO && $targetStatus !== TaskStatus::TODO && !$task->isReleased()) {
             throw ValidationException::withMessages([
                 'status' => ['Tugas masih berstatus DRAFT dan belum disetujui rilis (Dual-Approval) oleh TL dan PM.']
             ]);
         }
 
-        // Enforce rule: To move to DEVELOPMENT, assignee is required (FTR-K04-04)
-        if ($targetStatus === TaskStatus::DEVELOPMENT) {
+        // Enforce rule: To move to IN_PROGRESS, assignee is required
+        if ($targetStatus === TaskStatus::IN_PROGRESS) {
             if (empty($assigneeId) && empty($task->assignee_id)) {
                 throw ValidationException::withMessages([
-                    'assignee' => ['Tentukan pelaksana (assignee) sebelum memulai development.']
+                    'assignee' => ['Tentukan pelaksana (assignee) sebelum memulai pengerjaan tugas.']
                 ]);
             }
 
             if ($assigneeId) {
                 $task->assignee_id = $assigneeId;
                 $task->assignee_name = $assigneeName ?? $task->assignee_name;
+            }
+
+            if (!$task->started_at) {
+                $task->started_at = now();
             }
         }
 
@@ -133,12 +195,13 @@ class TaskStateMachineService
                     'signoff' => ['Otorisasi sign-off khusus Technical Lead wajib dipenuhi sebelum tugas dapat berstatus Done.']
                 ]);
             }
+            $task->completed_at = $task->completed_at ?? now();
         }
 
         $task->status = $targetStatus;
         $task->save();
 
-        return $task->fresh();
+        return $task->fresh(['approvals', 'pmChecklists']);
     }
 
     /**
@@ -152,7 +215,7 @@ class TaskStateMachineService
         string $reviewerName,
         ?string $notes = null
     ): TaskReviewLog {
-        if ($task->status === TaskStatus::DONE) {
+        if (in_array($task->status, [TaskStatus::DONE, TaskStatus::CANCELLED], true)) {
             throw ValidationException::withMessages([
                 'status' => ['Tugas yang telah berstatus DONE tidak dapat ditinjau atau diuji ulang.']
             ]);
@@ -168,40 +231,61 @@ class TaskStateMachineService
         ]);
 
         if ($result === ReviewResult::REJECTED) {
-            // Jalur Rework: Otomatis kembali ke DEVELOPMENT
+            // Rework loop: revert to IN_PROGRESS, mark is_rework=true, reset PM verification
             $task->update([
-                'status' => TaskStatus::DEVELOPMENT,
+                'status' => TaskStatus::IN_PROGRESS,
+                'is_rework' => true,
+                'is_pm_verified' => false,
+                'pm_verified_at' => null,
+                'pm_verified_by' => null,
             ]);
-        } else {
-            // Passed: If Code Review passed, advance to TESTING
-            if ($reviewType === ReviewType::CODE_REVIEW && $task->status === TaskStatus::CODE_REVIEW) {
-                $task->update([
-                    'status' => TaskStatus::TESTING,
-                ]);
-            }
         }
 
         return $log;
     }
 
     /**
-     * PM Checklist Verification.
+     * PM Checklist Verification (3 sub-items).
      */
-    public function verifyPm(Task $task, string $pmId, string $pmName): Task
+    public function verifyPm(Task $task, string $pmId, string $pmName, ?array $checklistItems = null): Task
     {
-        if ($task->status === TaskStatus::DONE) {
+        if (in_array($task->status, [TaskStatus::DONE, TaskStatus::CANCELLED], true)) {
             throw ValidationException::withMessages([
                 'status' => ['Tugas telah resmi berstatus DONE.']
             ]);
         }
 
+        $this->initiatePmChecklists($task);
+
+        if ($checklistItems !== null) {
+            foreach (array_keys(TaskPmChecklist::DEFAULT_ITEMS) as $key) {
+                $checked = $checklistItems[$key] ?? null;
+                if ($checked === null && array_is_list($checklistItems)) {
+                    $found = collect($checklistItems)->firstWhere('item_key', $key);
+                    $checked = $found['is_checked'] ?? null;
+                }
+                if ($checked !== true) {
+                    throw ValidationException::withMessages([
+                        'checklist' => ["Semua 3 sub-item ceklis PM wajib dicentang (item {$key} belum terpenuhi)."],
+                    ]);
+                }
+            }
+        }
+
+        $now = now();
+        TaskPmChecklist::where('task_id', $task->id)->update([
+            'is_checked' => true,
+            'checked_by' => $pmName,
+            'checked_at' => $now,
+        ]);
+
         $task->update([
             'is_pm_verified' => true,
-            'pm_verified_at' => now(),
+            'pm_verified_at' => $now,
             'pm_verified_by' => $pmName,
         ]);
 
-        return $task->fresh();
+        return $task->fresh(['pmChecklists', 'approvals']);
     }
 
     /**
@@ -209,7 +293,7 @@ class TaskStateMachineService
      */
     public function signOffTl(Task $task, string $tlId, string $tlName): Task
     {
-        if ($task->status === TaskStatus::DONE) {
+        if (in_array($task->status, [TaskStatus::DONE, TaskStatus::CANCELLED], true)) {
             throw ValidationException::withMessages([
                 'status' => ['Tugas telah resmi berstatus DONE.']
             ]);
@@ -221,13 +305,15 @@ class TaskStateMachineService
             ]);
         }
 
+        $now = now();
         $task->update([
             'is_tl_signed' => true,
-            'tl_signed_at' => now(),
+            'tl_signed_at' => $now,
             'tl_signed_by' => $tlName,
             'status' => TaskStatus::DONE,
+            'completed_at' => $task->completed_at ?? $now,
         ]);
 
-        return $task->fresh();
+        return $task->fresh(['pmChecklists', 'approvals']);
     }
 }

@@ -4,21 +4,19 @@ namespace App\Enums;
 
 enum TaskStatus: string
 {
-    case DRAFT = 'DRAFT';
-    case RELEASED = 'RELEASED';
-    case DEVELOPMENT = 'DEVELOPMENT';
-    case CODE_REVIEW = 'CODE_REVIEW';
-    case TESTING = 'TESTING';
+    case TODO = 'TODO';
+    case IN_PROGRESS = 'IN_PROGRESS';
+    case IN_REVIEW = 'IN_REVIEW';
     case DONE = 'DONE';
+    case CANCELLED = 'CANCELLED';
 
     public function isBoardColumn(): bool
     {
         return in_array($this, [
-            self::RELEASED,
-            self::DEVELOPMENT,
-            self::CODE_REVIEW,
-            self::TESTING,
+            self::TODO,
+            self::IN_PROGRESS,
+            self::IN_REVIEW,
             self::DONE,
-        ]);
+        ], true);
     }
 }

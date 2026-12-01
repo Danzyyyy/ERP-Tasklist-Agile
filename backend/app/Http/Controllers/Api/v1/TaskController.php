@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\v1;
 
 use App\Enums\TaskStatus;
+use App\Enums\TaskType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreTaskRequest;
 use App\Models\Module;
@@ -24,7 +25,7 @@ class TaskController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $query = Task::with(['module', 'feature', 'approvals', 'reviewLogs']);
+        $query = Task::with(['module', 'feature', 'approvals', 'reviewLogs', 'pmChecklists']);
 
         if ($request->filled('module_id')) {
             $query->where('module_id', $request->input('module_id'));
@@ -55,10 +56,10 @@ class TaskController extends Controller
 
         $modules = Module::with([
             'features.tasks.approvals',
+            'features.tasks.pmChecklists',
             'tasks' => function ($query) {
-                // Tasks directly under module without feature
-                $query->whereNull('feature_id')->with('approvals');
-            }
+                $query->whereNull('feature_id')->with(['approvals', 'pmChecklists']);
+            },
         ])
         ->where('project_id', $projectId)
         ->get();
@@ -70,7 +71,7 @@ class TaskController extends Controller
     }
 
     /**
-     * Store a new task in DRAFT status and initialize dual approvals.
+     * Store a new task in TODO status (releaseState DRAFT) and initialize dual approvals + PM checklists.
      * Guarded: Role TL/PM only, and project must be REGISTERED in D-1.
      */
     public function store(StoreTaskRequest $request): JsonResponse
@@ -79,7 +80,7 @@ class TaskController extends Controller
         $userRole = $authUser['role'] ?? null;
 
         // Role Guard: Only TL or PM can create new tasks
-        if (!in_array($userRole, ['TECHNICAL_LEAD', 'PROJECT_MANAGER'])) {
+        if (!in_array($userRole, ['TECHNICAL_LEAD', 'PROJECT_MANAGER'], true)) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Akses ditolak. Hanya peran Technical Lead dan Project Manager yang berwenang membuat tugas baru.',
@@ -99,18 +100,19 @@ class TaskController extends Controller
             ], $guard['httpStatus'] ?? 422);
         }
 
-        $data['status'] = TaskStatus::DRAFT;
+        $data['status'] = TaskStatus::TODO;
+        $data['task_type'] = $data['task_type'] ?? TaskType::DEVELOPMENT->value;
         $data['created_by'] = $authUser['id'] ?? null;
 
         $task = Task::create($data);
 
-        // Initiate Dual-Approval gatekeeping
+        // Initiate Dual-Approval gatekeeping and 3 PM checklist items
         $this->stateMachine->initiateApprovals($task);
 
         return response()->json([
             'status' => 'success',
-            'message' => 'Tugas berhasil dibuat dengan status DRAFT dan menunggu Dual-Approval.',
-            'data' => $task->load(['approvals', 'module', 'feature']),
+            'message' => 'Tugas berhasil dibuat dengan status TODO (fase DRAFT) dan menunggu Dual-Approval.',
+            'data' => $task->load(['approvals', 'pmChecklists', 'module', 'feature']),
         ], 201);
     }
 
@@ -119,7 +121,7 @@ class TaskController extends Controller
      */
     public function show(string $id): JsonResponse
     {
-        $task = Task::with(['module', 'feature', 'approvals', 'reviewLogs', 'dependencies.prerequisiteTask'])->findOrFail($id);
+        $task = Task::with(['module', 'feature', 'approvals', 'reviewLogs', 'pmChecklists', 'dependencies.prerequisiteTask'])->findOrFail($id);
 
         return response()->json([
             'status' => 'success',
@@ -128,13 +130,13 @@ class TaskController extends Controller
     }
 
     /**
-     * Update task status (Agile Kanban column move).
-     * Guarded: Terminal DONE immutability, role-based transitions.
+     * Update task status (4-column Agile Kanban move: TODO, IN_PROGRESS, IN_REVIEW, DONE).
+     * Guarded: Terminal DONE/CANCELLED immutability, role-based transitions.
      */
     public function updateStatus(Request $request, string $id): JsonResponse
     {
         $request->validate([
-            'status' => ['required', 'string', 'in:RELEASED,DEVELOPMENT,CODE_REVIEW,TESTING,DONE'],
+            'status' => ['required', 'string', 'in:TODO,IN_PROGRESS,IN_REVIEW,DONE'],
             'assignee_id' => ['nullable', 'string'],
             'assignee_name' => ['nullable', 'string'],
         ]);
@@ -142,10 +144,9 @@ class TaskController extends Controller
         $authUser = $request->attributes->get('auth_user');
         $userRole = $authUser['role'] ?? null;
 
-        $task = Task::findOrFail($id);
+        $task = Task::with('approvals')->findOrFail($id);
 
-        // Terminal state check: DONE tasks cannot be altered
-        if ($task->status === TaskStatus::DONE) {
+        if (in_array($task->status, [TaskStatus::DONE, TaskStatus::CANCELLED], true)) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Tugas yang telah berstatus DONE bersifat final dan tidak dapat diubah kembali ke fase lain.',
@@ -156,7 +157,6 @@ class TaskController extends Controller
 
         // Role Guard: Assignee / Developer restrictions
         if (in_array($userRole, ['ASSIGNEE', 'DEVELOPER'], true)) {
-            // Developer cannot transition to DONE directly
             if ($targetStatus === TaskStatus::DONE) {
                 return response()->json([
                     'status' => 'error',
@@ -164,29 +164,26 @@ class TaskController extends Controller
                 ], 403);
             }
 
-            // Developer cannot touch tasks currently in CODE_REVIEW or TESTING
-            if (in_array($task->status, [TaskStatus::CODE_REVIEW, TaskStatus::TESTING])) {
+            if ($task->status === TaskStatus::IN_REVIEW) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'Akses ditolak. Pengembang tidak berwenang mengubah status tugas yang sedang dalam tahap Code Review atau Testing.',
+                    'message' => 'Akses ditolak. Pelaksana tidak berwenang mengubah status tugas yang sedang dalam tahap IN_REVIEW.',
                 ], 403);
             }
 
-            // Developer can only move: RELEASED -> DEVELOPMENT or DEVELOPMENT -> CODE_REVIEW
             $allowedDevTransitions = [
-                TaskStatus::RELEASED->value => [TaskStatus::DEVELOPMENT->value],
-                TaskStatus::DEVELOPMENT->value => [TaskStatus::CODE_REVIEW->value],
+                TaskStatus::TODO->value => [TaskStatus::IN_PROGRESS->value],
+                TaskStatus::IN_PROGRESS->value => [TaskStatus::IN_REVIEW->value],
             ];
 
             $currStatusVal = $task->status->value;
-            if (!isset($allowedDevTransitions[$currStatusVal]) || !in_array($targetStatus->value, $allowedDevTransitions[$currStatusVal])) {
+            if (!isset($allowedDevTransitions[$currStatusVal]) || !in_array($targetStatus->value, $allowedDevTransitions[$currStatusVal], true)) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'Pengembang hanya berwenang menarik tugas dari RELEASED ke DEVELOPMENT atau mengajukan DEVELOPMENT ke CODE_REVIEW.',
+                    'message' => 'Pelaksana hanya berwenang memindahkan tugas dari TODO ke IN_PROGRESS atau mengajukan IN_PROGRESS ke IN_REVIEW.',
                 ], 403);
             }
         } elseif ($userRole === 'TESTER') {
-            // Tester cannot manually drag tasks across Kanban columns
             return response()->json([
                 'status' => 'error',
                 'message' => 'Peran Tester tidak berwenang memindahkan kolom tugas secara manual. Gunakan endpoint review/testing.',
@@ -203,13 +200,13 @@ class TaskController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => "Status tugas berhasil diperbarui ke {$targetStatus->value}.",
-            'data' => $updatedTask->load(['approvals', 'reviewLogs']),
+            'data' => $updatedTask->load(['approvals', 'reviewLogs', 'pmChecklists']),
         ]);
     }
 
     /**
-     * Assign PIC Developer to task.
-     * Guarded: Role & task lifecycle status guards.
+     * Assign PIC to task.
+     * Guarded: Role & task lifecycle status guards (must be released from DRAFT).
      */
     public function assign(Request $request, string $id): JsonResponse
     {
@@ -221,36 +218,33 @@ class TaskController extends Controller
         $authUser = $request->attributes->get('auth_user');
         $userRole = $authUser['role'] ?? null;
 
-        $task = Task::findOrFail($id);
+        $task = Task::with('approvals')->findOrFail($id);
 
-        // Status Guard: DRAFT tasks cannot have PIC assigned before release
-        if ($task->status === TaskStatus::DRAFT) {
+        if ($task->status === TaskStatus::TODO && !$task->isReleased()) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Tugas berstatus DRAFT belum dapat ditugaskan ke pengembang sebelum disetujui rilis (Dual-Approval) oleh TL dan PM.',
+                'message' => 'Tugas masih berada pada fase DRAFT dan belum dapat ditugaskan sebelum disetujui rilis (Dual-Approval) oleh TL dan PM.',
             ], 422);
         }
 
-        // Status Guard: DONE tasks cannot have PIC reassigned
-        if ($task->status === TaskStatus::DONE) {
+        if (in_array($task->status, [TaskStatus::DONE, TaskStatus::CANCELLED], true)) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Tugas yang telah berstatus DONE tidak dapat diubah pelaksananya (PIC).',
             ], 422);
         }
 
-        // Role Guard: Assignee / Developer can only assign themselves; TL & PM can assign anyone
         if (in_array($userRole, ['ASSIGNEE', 'DEVELOPER'], true)) {
             if ($request->input('assignee_id') !== ($authUser['id'] ?? '')) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'Pengembang hanya berwenang menugaskan diri sendiri ke tugas.',
+                    'message' => 'Pelaksana hanya berwenang menugaskan diri sendiri ke tugas.',
                 ], 403);
             }
-        } elseif (!in_array($userRole, ['TECHNICAL_LEAD', 'PROJECT_MANAGER'])) {
+        } elseif (!in_array($userRole, ['TECHNICAL_LEAD', 'PROJECT_MANAGER'], true)) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Peran ini tidak berwenang menugaskan pengembang pada tugas.',
+                'message' => 'Peran ini tidak berwenang menugaskan pelaksana pada tugas.',
             ], 403);
         }
 
@@ -261,7 +255,7 @@ class TaskController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'message' => 'Pengembang berhasil ditugaskan.',
+            'message' => 'Pelaksana berhasil ditugaskan.',
             'data' => $task,
         ]);
     }

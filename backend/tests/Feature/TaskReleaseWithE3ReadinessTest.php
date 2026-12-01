@@ -33,7 +33,7 @@ class TaskReleaseWithE3ReadinessTest extends TestCase
             'complexity_weight' => ComplexityWeight::MEDIUM,
             'estimated_man_hours' => 6.0,
             'target_deadline' => now()->addDays(3),
-            'status' => TaskStatus::DRAFT,
+            'status' => TaskStatus::TODO,
         ]);
 
         TaskApproval::create([
@@ -72,7 +72,9 @@ class TaskReleaseWithE3ReadinessTest extends TestCase
             ]);
 
         $response->assertStatus(200);
-        $this->assertEquals(TaskStatus::RELEASED, $task->fresh()->status);
+        $fresh = $task->fresh(['approvals']);
+        $this->assertEquals(TaskStatus::TODO, $fresh->status);
+        $this->assertEquals('RELEASED', $fresh->releaseState);
 
         Http::assertSent(function ($request) {
             return $request->hasHeader('Authorization')
@@ -103,7 +105,9 @@ class TaskReleaseWithE3ReadinessTest extends TestCase
         $response->assertStatus(422)
             ->assertJsonValidationErrors(['execution_readiness']);
 
-        $this->assertEquals(TaskStatus::DRAFT, $task->fresh()->status);
+        $fresh = $task->fresh(['approvals']);
+        $this->assertEquals(TaskStatus::TODO, $fresh->status);
+        $this->assertNotEquals('RELEASED', $fresh->releaseState);
     }
 
     public function test_task_release_returns_503_when_e3_is_unreachable(): void
@@ -121,6 +125,8 @@ class TaskReleaseWithE3ReadinessTest extends TestCase
             ]);
 
         $response->assertStatus(503);
-        $this->assertEquals(TaskStatus::DRAFT, $task->fresh()->status);
+        $fresh = $task->fresh(['approvals']);
+        $this->assertEquals(TaskStatus::TODO, $fresh->status);
+        $this->assertNotEquals('RELEASED', $fresh->releaseState);
     }
 }

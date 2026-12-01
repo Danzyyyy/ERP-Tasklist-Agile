@@ -30,7 +30,7 @@ class ReviewController extends Controller
         $task = Task::findOrFail($taskId);
 
         // Terminal state check
-        if ($task->status === TaskStatus::DONE) {
+        if (in_array($task->status, [TaskStatus::DONE, TaskStatus::CANCELLED], true)) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Tugas yang telah berstatus DONE tidak dapat ditinjau atau diuji ulang.',
@@ -103,7 +103,7 @@ class ReviewController extends Controller
 
         $task = Task::findOrFail($taskId);
 
-        if ($task->status === TaskStatus::DONE) {
+        if (in_array($task->status, [TaskStatus::DONE, TaskStatus::CANCELLED], true)) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Tugas telah resmi berstatus DONE.',
@@ -113,7 +113,8 @@ class ReviewController extends Controller
         $updatedTask = $this->stateMachine->verifyPm(
             $task,
             $authUser['id'] ?? 'pm-id',
-            $authUser['name'] ?? 'Project Manager'
+            $authUser['name'] ?? 'Project Manager',
+            $request->input('checklist')
         );
 
         return response()->json([
@@ -140,7 +141,7 @@ class ReviewController extends Controller
 
         $task = Task::findOrFail($taskId);
 
-        if ($task->status === TaskStatus::DONE) {
+        if (in_array($task->status, [TaskStatus::DONE, TaskStatus::CANCELLED], true)) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Tugas telah resmi berstatus DONE.',

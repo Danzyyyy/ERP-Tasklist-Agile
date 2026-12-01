@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Enums\ApprovalStatus;
 use App\Enums\ComplexityWeight;
 use App\Enums\TaskStatus;
+use App\Enums\UserRole;
 use App\Models\Module;
 use App\Models\Task;
+use App\Models\TaskApproval;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -44,10 +47,10 @@ class TaskBugFixesTest extends TestCase
             'is_tl_signed' => true,
         ]);
 
-        // Coba ubah kembali ke DEVELOPMENT
+        // Coba ubah kembali ke IN_PROGRESS
         $response = $this->withJwt('TL')
             ->patchJson("/api/v1/tasks/{$task->id}/status", [
-                'status' => 'DEVELOPMENT',
+                'status' => 'IN_PROGRESS',
             ]);
 
         $response->assertStatus(422)
@@ -119,19 +122,19 @@ class TaskBugFixesTest extends TestCase
         $taskInReview = Task::create([
             'module_id' => $this->module->id,
             'task_code' => 'TSK-REV-01',
-            'title' => 'Tugas dalam Code Review',
+            'title' => 'Tugas dalam Review',
             'complexity_weight' => ComplexityWeight::MEDIUM,
             'estimated_man_hours' => 5.0,
             'target_deadline' => now()->addDays(2),
-            'status' => TaskStatus::CODE_REVIEW,
+            'status' => TaskStatus::IN_REVIEW,
             'assignee_id' => '01926df4-0003-7000-8000-000000000003',
             'assignee_name' => 'Ariel',
         ]);
 
-        // Developer mencoba memindahkan kembali ke DEVELOPMENT
+        // Developer mencoba memindahkan kembali ke IN_PROGRESS
         $response = $this->withJwt('EMPLOYEE')
             ->patchJson("/api/v1/tasks/{$taskInReview->id}/status", [
-                'status' => 'DEVELOPMENT',
+                'status' => 'IN_PROGRESS',
             ]);
 
         $response->assertStatus(403)
@@ -150,7 +153,7 @@ class TaskBugFixesTest extends TestCase
             'complexity_weight' => ComplexityWeight::MEDIUM,
             'estimated_man_hours' => 4.0,
             'target_deadline' => now()->addDays(2),
-            'status' => TaskStatus::DEVELOPMENT,
+            'status' => TaskStatus::IN_PROGRESS,
             'assignee_id' => '01926df4-0003-7000-8000-000000000003',
             'assignee_name' => 'Ariel',
         ]);
@@ -176,7 +179,7 @@ class TaskBugFixesTest extends TestCase
             'complexity_weight' => ComplexityWeight::HIGH,
             'estimated_man_hours' => 8.0,
             'target_deadline' => now()->addDays(3),
-            'status' => TaskStatus::TESTING,
+            'status' => TaskStatus::IN_REVIEW,
             'assignee_id' => '01926df4-0003-7000-8000-000000000003',
             'assignee_name' => 'Ariel',
         ]);
@@ -242,7 +245,7 @@ class TaskBugFixesTest extends TestCase
             'complexity_weight' => ComplexityWeight::LOW,
             'estimated_man_hours' => 3.0,
             'target_deadline' => now()->addDays(2),
-            'status' => TaskStatus::DRAFT,
+            'status' => TaskStatus::TODO,
         ]);
 
         $response = $this->withJwt('PM')
@@ -253,7 +256,7 @@ class TaskBugFixesTest extends TestCase
 
         $response->assertStatus(422)
             ->assertJsonPath('status', 'error')
-            ->assertJsonPath('message', 'Tugas berstatus DRAFT belum dapat ditugaskan ke pengembang sebelum disetujui rilis (Dual-Approval) oleh TL dan PM.');
+            ->assertJsonPath('message', 'Tugas masih berada pada fase DRAFT dan belum dapat ditugaskan sebelum disetujui rilis (Dual-Approval) oleh TL dan PM.');
     }
 
     /**
@@ -268,8 +271,10 @@ class TaskBugFixesTest extends TestCase
             'complexity_weight' => ComplexityWeight::MEDIUM,
             'estimated_man_hours' => 4.0,
             'target_deadline' => now()->addDays(2),
-            'status' => TaskStatus::RELEASED,
+            'status' => TaskStatus::TODO,
         ]);
+        TaskApproval::create(['task_id' => $task->id, 'role' => UserRole::TECHNICAL_LEAD->value, 'status' => ApprovalStatus::APPROVED]);
+        TaskApproval::create(['task_id' => $task->id, 'role' => UserRole::PROJECT_MANAGER->value, 'status' => ApprovalStatus::APPROVED]);
 
         // Developer Ariel (id: ...0003) mencoba menugaskan Fajri (id: ...0005)
         $response = $this->withJwt('EMPLOYEE')
@@ -280,6 +285,6 @@ class TaskBugFixesTest extends TestCase
 
         $response->assertStatus(403)
             ->assertJsonPath('status', 'error')
-            ->assertJsonPath('message', 'Pengembang hanya berwenang menugaskan diri sendiri ke tugas.');
+            ->assertJsonPath('message', 'Pelaksana hanya berwenang menugaskan diri sendiri ke tugas.');
     }
 }

@@ -60,8 +60,9 @@ class TaskAgileExecutionTest extends TestCase
 
         $this->assertDatabaseHas('tasks', [
             'id' => $taskId,
-            'status' => 'DRAFT',
+            'status' => 'TODO',
         ]);
+        $this->assertEquals('DRAFT', $response->json('data.releaseState'));
 
         $this->assertDatabaseHas('task_approvals', [
             'task_id' => $taskId,
@@ -98,7 +99,7 @@ class TaskAgileExecutionTest extends TestCase
             'complexity_weight' => ComplexityWeight::MEDIUM,
             'estimated_man_hours' => 8.0,
             'target_deadline' => now()->addDays(2),
-            'status' => TaskStatus::DRAFT,
+            'status' => TaskStatus::TODO,
         ]);
         TaskApproval::create(['task_id' => $task->id, 'role' => UserRole::TECHNICAL_LEAD->value, 'status' => ApprovalStatus::PENDING]);
         TaskApproval::create(['task_id' => $task->id, 'role' => UserRole::PROJECT_MANAGER->value, 'status' => ApprovalStatus::PENDING]);
@@ -110,8 +111,10 @@ class TaskAgileExecutionTest extends TestCase
         ]);
         $tlResponse->assertStatus(200);
 
-        // Status should still be DRAFT
-        $this->assertEquals(TaskStatus::DRAFT, $task->fresh()->status);
+        // Status should still be TODO and releaseState DRAFT
+        $freshAfterTl = $task->fresh(['approvals']);
+        $this->assertEquals(TaskStatus::TODO, $freshAfterTl->status);
+        $this->assertEquals('DRAFT', $freshAfterTl->releaseState);
 
         // Step 2: PM Approves
         $pmResponse = $this->withJwt('PM')->postJson("/api/v1/tasks/{$task->id}/approvals", [
@@ -120,12 +123,14 @@ class TaskAgileExecutionTest extends TestCase
         ]);
         $pmResponse->assertStatus(200);
 
-        // Status should now be RELEASED
-        $this->assertEquals(TaskStatus::RELEASED, $task->fresh()->status);
+        // Status stays TODO and releaseState becomes RELEASED
+        $freshAfterPm = $task->fresh(['approvals']);
+        $this->assertEquals(TaskStatus::TODO, $freshAfterPm->status);
+        $this->assertEquals('RELEASED', $freshAfterPm->releaseState);
     }
 
     /**
-     * Test 3: Rework loop - When Code Review is REJECTED, status auto-reverts to DEVELOPMENT.
+     * Test 3: Rework loop - When Code Review is REJECTED, status auto-reverts to IN_PROGRESS with is_rework=true.
      */
     public function test_rework_loop_on_review_rejection(): void
     {
@@ -136,7 +141,7 @@ class TaskAgileExecutionTest extends TestCase
             'complexity_weight' => ComplexityWeight::LOW,
             'estimated_man_hours' => 4.0,
             'target_deadline' => now()->addDays(2),
-            'status' => TaskStatus::CODE_REVIEW,
+            'status' => TaskStatus::IN_REVIEW,
             'assignee_id' => '01926df4-0003-7000-8000-000000000003',
             'assignee_name' => 'Ariel',
         ]);
@@ -149,8 +154,10 @@ class TaskAgileExecutionTest extends TestCase
 
         $response->assertStatus(200);
 
-        // Task must automatically revert to DEVELOPMENT
-        $this->assertEquals(TaskStatus::DEVELOPMENT, $task->fresh()->status);
+        // Task must automatically revert to IN_PROGRESS with is_rework=true
+        $fresh = $task->fresh();
+        $this->assertEquals(TaskStatus::IN_PROGRESS, $fresh->status);
+        $this->assertTrue($fresh->is_rework);
     }
 
     /**
@@ -165,7 +172,7 @@ class TaskAgileExecutionTest extends TestCase
             'complexity_weight' => ComplexityWeight::MEDIUM,
             'estimated_man_hours' => 5.0,
             'target_deadline' => now()->addDays(2),
-            'status' => TaskStatus::TESTING,
+            'status' => TaskStatus::IN_REVIEW,
             'is_pm_verified' => false,
             'is_tl_signed' => false,
         ]);
@@ -208,11 +215,11 @@ class TaskAgileExecutionTest extends TestCase
         Task::create([
             'module_id' => $this->module->id,
             'task_code' => 'TSK-M2',
-            'title' => 'Task Development',
+            'title' => 'Task In Progress',
             'complexity_weight' => ComplexityWeight::HIGH,
             'estimated_man_hours' => 30.0,
             'target_deadline' => now()->addDays(2),
-            'status' => TaskStatus::DEVELOPMENT,
+            'status' => TaskStatus::IN_PROGRESS,
         ]);
 
         // Total = 40h, Done = 10h -> Progress = (10 / 40) * 100 = 25.00%
@@ -243,7 +250,7 @@ class TaskAgileExecutionTest extends TestCase
             'complexity_weight' => ComplexityWeight::LOW,
             'estimated_man_hours' => 2.0,
             'target_deadline' => now()->addDays(2),
-            'status' => TaskStatus::DRAFT,
+            'status' => TaskStatus::TODO,
         ]);
 
         $response = $this->withJwt('EMPLOYEE')->postJson("/api/v1/tasks/{$task->id}/approvals", [
@@ -269,7 +276,7 @@ class TaskAgileExecutionTest extends TestCase
             'complexity_weight' => ComplexityWeight::MEDIUM,
             'estimated_man_hours' => 6.0,
             'target_deadline' => now()->addDays(2),
-            'status' => TaskStatus::DRAFT,
+            'status' => TaskStatus::TODO,
         ]);
         TaskApproval::create(['task_id' => $task->id, 'role' => UserRole::TECHNICAL_LEAD->value, 'status' => ApprovalStatus::PENDING]);
         TaskApproval::create(['task_id' => $task->id, 'role' => UserRole::PROJECT_MANAGER->value, 'status' => ApprovalStatus::PENDING]);
@@ -280,7 +287,9 @@ class TaskAgileExecutionTest extends TestCase
         ]);
 
         $response->assertStatus(200);
-        $this->assertEquals(TaskStatus::DRAFT, $task->fresh()->status);
+        $fresh = $task->fresh(['approvals']);
+        $this->assertEquals(TaskStatus::TODO, $fresh->status);
+        $this->assertEquals('REJECTED', $fresh->releaseState);
         $approval = TaskApproval::where('task_id', $task->id)->where('role', 'PROJECT_MANAGER')->first();
         $this->assertEquals(ApprovalStatus::REJECTED, $approval->status);
         $this->assertEquals('Estimasi waktu terlalu singkat, revisi kembali.', $approval->notes);
@@ -298,11 +307,13 @@ class TaskAgileExecutionTest extends TestCase
             'complexity_weight' => ComplexityWeight::MEDIUM,
             'estimated_man_hours' => 4.0,
             'target_deadline' => now()->addDays(2),
-            'status' => TaskStatus::RELEASED,
+            'status' => TaskStatus::TODO,
         ]);
+        TaskApproval::create(['task_id' => $task->id, 'role' => UserRole::TECHNICAL_LEAD->value, 'status' => ApprovalStatus::APPROVED]);
+        TaskApproval::create(['task_id' => $task->id, 'role' => UserRole::PROJECT_MANAGER->value, 'status' => ApprovalStatus::APPROVED]);
 
         $response = $this->withJwt('EMPLOYEE')->patchJson("/api/v1/tasks/{$task->id}/status", [
-            'status' => 'DEVELOPMENT',
+            'status' => 'IN_PROGRESS',
         ]);
 
         $response->assertStatus(422)
@@ -321,7 +332,7 @@ class TaskAgileExecutionTest extends TestCase
             'complexity_weight' => ComplexityWeight::MEDIUM,
             'estimated_man_hours' => 4.0,
             'target_deadline' => now()->addDays(2),
-            'status' => TaskStatus::TESTING,
+            'status' => TaskStatus::IN_REVIEW,
             'is_pm_verified' => true,
         ]);
 
@@ -346,7 +357,7 @@ class TaskAgileExecutionTest extends TestCase
             'complexity_weight' => ComplexityWeight::MEDIUM,
             'estimated_man_hours' => 4.0,
             'target_deadline' => now()->addDays(2),
-            'status' => TaskStatus::TESTING,
+            'status' => TaskStatus::IN_REVIEW,
             'is_pm_verified' => true,
         ]);
 

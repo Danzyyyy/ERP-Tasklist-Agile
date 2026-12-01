@@ -59,7 +59,8 @@ class ApprovalController extends Controller
             $request->input('status'),
             $authUser['id'] ?? null,
             $authUser['name'] ?? null,
-            $request->input('notes')
+            $request->input('notes'),
+            $request->bearerToken()
         );
 
         $freshTask = $task->fresh(['approvals']);
