@@ -6,6 +6,15 @@ use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
 abstract class TestCase extends BaseTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        if (!config('services.f1.jwt_secret')) {
+            config(['services.f1.jwt_secret' => hash('sha256', 'phpunit-ephemeral-signing-key')]);
+        }
+    }
+
     /**
      * Generate a signed JWT for tests using F1_JWT_SECRET (or a custom secret).
      */
