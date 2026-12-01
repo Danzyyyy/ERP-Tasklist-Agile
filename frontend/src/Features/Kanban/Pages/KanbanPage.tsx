@@ -1,5 +1,5 @@
 // src/Features/Kanban/Pages/KanbanPage.tsx
-import React from "react";
+import React, { useState } from "react";
 import useKanbanBoard from "../Hooks/useKanbanBoard";
 import { KANBAN_COLUMNS } from "../Constants/KanbanConstant";
 import KanbanColumn from "../Components/KanbanColumn";
@@ -10,18 +10,25 @@ import TaskDetailModal from "@/Components/Modals/TaskDetailModal";
 import ReviewModal from "@/Components/Modals/ReviewModal";
 import SignOffModal from "@/Components/Modals/SignOffModal";
 import DependencyGuardModal from "@/Components/Modals/DependencyGuardModal";
+import WeeklyCycleClosureModal from "@/Components/Modals/WeeklyCycleClosureModal";
 import { Avatar, AvatarFallback } from "@/Components/Elements/Avatar";
 import { Button } from "@/Components/Elements/Button";
 import { Card } from "@/Components/Elements/Card";
+import { useProject } from "@/Contexts/ProjectContext";
+import useGetTaskList from "@/Hooks/useGetTaskList";
 import { useDocumentTitle } from "@/Hooks/useDocumentTitle";
 import { getAvatarTone } from "@/Utils/taskUtils";
-import { Plus, RefreshCw } from "lucide-react";
+import { CalendarRange, Plus, RefreshCw } from "lucide-react";
 
 export const KanbanPage: React.FC = () => {
   useDocumentTitle(
     "Agile Board",
     "Papan tugas interaktif 4 tahap eksekusi sprint (Belum Dikerjakan, Dikerjakan, Ditinjau, Selesai) dengan otomasi alur rework.",
   );
+
+  const { activeProjectId } = useProject();
+  const { data: projectTasks = [] } = useGetTaskList();
+  const [isRolloverModalOpen, setIsRolloverModalOpen] = useState(false);
 
   const {
     userRole,
@@ -75,7 +82,7 @@ export const KanbanPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             variant="outlineMuted"
@@ -84,6 +91,17 @@ export const KanbanPage: React.FC = () => {
             <RefreshCw className="size-3.5" />
             <span>Segarkan</span>
           </Button>
+
+          {userRole === "PROJECT_MANAGER" && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsRolloverModalOpen(true)}
+            >
+              <CalendarRange className="size-3.5" />
+              <span>Penutupan Siklus</span>
+            </Button>
+          )}
 
           {canCreateTask && (
             <Button
@@ -237,6 +255,12 @@ export const KanbanPage: React.FC = () => {
         isConfirming={isUpdatingStatus}
         onClose={() => setDependencyGuardState(null)}
         onConfirmWarning={handleConfirmDependencyWarning}
+      />
+      <WeeklyCycleClosureModal
+        isOpen={isRolloverModalOpen}
+        onClose={() => setIsRolloverModalOpen(false)}
+        projectId={activeProjectId}
+        tasks={projectTasks}
       />
     </div>
   );

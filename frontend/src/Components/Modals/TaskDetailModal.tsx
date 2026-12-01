@@ -31,6 +31,8 @@ import DependencyGuardModal, {
 import type { ApiDependencyConflictError, ApiValidationError } from "@/Types/api";
 import type { DependencyType } from "@/Types/task";
 import { PmChecklistSection } from "@/Components/Shared/PmChecklistSection";
+import { AuditTrailTimeline } from "@/Components/Shared/AuditTrailTimeline";
+import ActiveTaskChangeModal from "@/Components/Modals/ActiveTaskChangeModal";
 import { formatDateTime } from "@/Utils/formatters";
 import {
   canRoleSubmitReview,
@@ -41,7 +43,7 @@ import {
   isExecutorRole,
   isTaskRework,
 } from "@/Utils/taskUtils";
-import { Check, CheckCircle2, AlertTriangle, RotateCcw, ShieldCheck, UserCheck, ArrowRight, Lock, RefreshCw, Link2, Trash2, Plus } from "lucide-react";
+import { Check, CheckCircle2, AlertTriangle, RotateCcw, ShieldCheck, UserCheck, ArrowRight, Lock, RefreshCw, Link2, Trash2, Plus, FileEdit } from "lucide-react";
 import { toast } from "sonner";
 
 export interface TaskDetailModalProps {
@@ -68,6 +70,7 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task: initialTask, 
   } = useGetEmployees();
 
   const [notes, setNotes] = useState("");
+  const [isActiveChangeOpen, setIsActiveChangeOpen] = useState(false);
   const [selectedAssigneeId, setSelectedAssigneeId] = useState<string>(task?.assigneeId || "");
   const [selectedReviewerId, setSelectedReviewerId] = useState<string>(task?.reviewerId || "");
   const [selectedTesterId, setSelectedTesterId] = useState<string>(task?.testerId || "");
@@ -301,7 +304,17 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task: initialTask, 
           </Button>
 
           {/* Dynamic Footer Actions Based on Phase */}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {userRole === "PROJECT_MANAGER" && status !== "DONE" && status !== "CANCELLED" && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsActiveChangeOpen(true)}
+              >
+                <FileEdit className="size-3.5" />
+                <span>Ubah / Batalkan (MoM)</span>
+              </Button>
+            )}
             {/* 1. TODO (DRAFT/REJECTED) Actions */}
             {status === "TODO" && releaseState !== "RELEASED" && ["TECHNICAL_LEAD", "PROJECT_MANAGER"].includes(userRole) && (
               <>
@@ -837,7 +850,16 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task: initialTask, 
             </Card>
           );
         })()}
+
+        {/* 8. AUDIT TRAIL & RIWAYAT PERUBAHAN (F-09) */}
+        <AuditTrailTimeline taskId={task.id} />
       </div>
+
+      <ActiveTaskChangeModal
+        isOpen={isActiveChangeOpen}
+        onClose={() => setIsActiveChangeOpen(false)}
+        task={task}
+      />
 
       <DependencyGuardModal
         isOpen={Boolean(depGuardState)}
