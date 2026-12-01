@@ -1,5 +1,14 @@
 // src/Utils/errorHandler.ts
 
+export interface ParsedApiError {
+  message: string;
+  status?: number;
+  code?: string;
+  traceId?: string;
+  isUpstreamUnavailable: boolean;
+  validationErrors?: Record<string, string>;
+}
+
 export function getErrorMessage(
   error: unknown,
   fallbackMessage = "Terjadi kesalahan sistem",
@@ -30,4 +39,38 @@ export function getErrorMessage(
   }
 
   return fallbackMessage;
+}
+
+export function parseApiError(
+  error: unknown,
+  fallbackMessage = "Terjadi kesalahan saat berkomunikasi dengan server.",
+): ParsedApiError {
+  if (!error) {
+    return {
+      message: fallbackMessage,
+      isUpstreamUnavailable: false,
+    };
+  }
+
+  const err = error as Record<string, any>;
+  const status: number | undefined =
+    typeof err.status === "number"
+      ? err.status
+      : typeof err.response?.status === "number"
+        ? err.response.status
+        : undefined;
+  const code: string | undefined = err.code || err.response?.data?.code || undefined;
+  const traceId: string | undefined = err.traceId || err.response?.data?.traceId || undefined;
+  const isUpstreamUnavailable = Boolean(
+    err.isUpstreamUnavailable || status === 503 || status === 0 || code === "UPSTREAM_UNAVAILABLE",
+  );
+
+  return {
+    message: getErrorMessage(error, fallbackMessage),
+    status,
+    code,
+    traceId,
+    isUpstreamUnavailable,
+    validationErrors: err.validationErrors,
+  };
 }

@@ -10,12 +10,26 @@ import type { Task } from "@/Types/task";
 export function useDashboardOverview() {
   const navigate = useNavigate();
   // Konsumsi data kalkulasi progres deliverable langsung dari backend API
-  const { data: effectiveMetrics = DEFAULT_DELIVERABLE_METRICS, isLoading: isMetricsLoading } =
-    useGetDeliverableProgress();
-  const { data: tasks = [], isLoading: isTasksLoading } = useGetTaskList();
+  const {
+    data: effectiveMetrics = DEFAULT_DELIVERABLE_METRICS,
+    isLoading: isMetricsLoading,
+    error: metricsError,
+    refetch: refetchMetrics,
+  } = useGetDeliverableProgress();
+  const {
+    data: tasks = [],
+    isLoading: isTasksLoading,
+    error: tasksError,
+    refetch: refetchTasks,
+  } = useGetTaskList();
   const { seed, seeding } = useSeedDemoData();
 
   const isLoading = isMetricsLoading || isTasksLoading;
+  const error = metricsError || tasksError;
+
+  const refetch = async () => {
+    await Promise.all([refetchMetrics(), refetchTasks()]);
+  };
 
   const stageCounts = useMemo(
     () => ({
@@ -40,6 +54,8 @@ export function useDashboardOverview() {
     tasks,
     hasTasks: tasks.length > 0,
     isLoading,
+    error,
+    refetch,
     seeding,
     seed,
     goToTasks,

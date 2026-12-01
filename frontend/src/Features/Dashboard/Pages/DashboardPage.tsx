@@ -11,6 +11,7 @@ import { useDocumentTitle } from "@/Hooks/useDocumentTitle";
 import { ROUTE_PATHS } from "@/Constants/RouteConstant";
 import { Button } from "@/Components/Elements/Button";
 import { Card } from "@/Components/Elements/Card";
+import { ApiErrorBanner } from "@/Components/Shared/ApiErrorBanner";
 import ModuleDeliverableCard from "../Components/ModuleDeliverableCard";
 import { PriorityTasksCard } from "../Components/PriorityTasksCard";
 import { StageComplexityCard } from "../Components/StageComplexityCard";
@@ -26,10 +27,23 @@ export const DashboardPage: React.FC = () => {
 
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { activeProjectId, activeProject } = useProject();
-  const { effectiveMetrics, tasks, goToTasks, goToKanban } = useDashboardOverview();
-  const { data: modules = [] } = useGetModuleList();
-  const { data: readiness } = useExecutionReadiness(activeProjectId);
+  const { activeProjectId, activeProject, guardError, refetchGuard } = useProject();
+  const { effectiveMetrics, tasks, error: overviewError, refetch: refetchOverview, goToTasks, goToKanban } =
+    useDashboardOverview();
+  const { data: modules = [], error: modulesError, refetch: refetchModules } = useGetModuleList();
+  const {
+    data: readiness,
+    error: readinessError,
+    refetch: refetchReadiness,
+  } = useExecutionReadiness(activeProjectId);
+
+  const pageError = overviewError || modulesError || readinessError || guardError;
+  const handleRetryDashboard = () => {
+    void refetchOverview();
+    void refetchModules();
+    void refetchReadiness();
+    void refetchGuard();
+  };
 
   const {
     activeTasksCount,
@@ -78,6 +92,8 @@ export const DashboardPage: React.FC = () => {
             <span>Kelola Tasklist</span>
           </Button>
         </Card>
+
+        {Boolean(pageError) && <ApiErrorBanner error={pageError} onRetry={handleRetryDashboard} />}
 
         {/* 1. Tugas Prioritas */}
         <PriorityTasksCard

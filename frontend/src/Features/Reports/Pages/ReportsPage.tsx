@@ -14,6 +14,7 @@ import { Avatar, AvatarFallback } from "@/Components/Elements/Avatar";
 import { Button } from "@/Components/Elements/Button";
 import { Card } from "@/Components/Elements/Card";
 import { Badge } from "@/Components/Elements/Badge";
+import { ApiErrorBanner } from "@/Components/Shared/ApiErrorBanner";
 import {
   DataTable,
   DataTableBody,
@@ -37,13 +38,22 @@ export const ReportsPage: React.FC = () => {
 
   const navigate = useNavigate();
   const { goToTasks } = useDashboardOverview();
-  const { data: progress = DEFAULT_DELIVERABLE_METRICS, refetch: refetchProgress } =
-    useGetDeliverableProgress();
-  const { data: allTasks = [], refetch: refetchTasks } = useGetTaskList({});
-  const { data: modules = [] } = useGetModuleList();
+  const {
+    data: progress = DEFAULT_DELIVERABLE_METRICS,
+    error: progressError,
+    refetch: refetchProgress,
+  } = useGetDeliverableProgress();
+  const {
+    data: allTasks = [],
+    error: tasksError,
+    refetch: refetchTasks,
+  } = useGetTaskList({});
+  const { data: modules = [], error: modulesError, refetch: refetchModules } = useGetModuleList();
+
+  const pageError = progressError || tasksError || modulesError;
 
   const handleRefresh = async () => {
-    await Promise.all([refetchProgress(), refetchTasks()]);
+    await Promise.all([refetchProgress(), refetchTasks(), refetchModules()]);
     toast.success("Data laporan dan kalkulasi progres deliverable berhasil diperbarui.");
   };
 
@@ -100,6 +110,8 @@ export const ReportsPage: React.FC = () => {
           </Button>
         </div>
       </Card>
+
+      {Boolean(pageError) && <ApiErrorBanner error={pageError} onRetry={() => void handleRefresh()} />}
 
       {/* Deliverable Progress Summary Banner (API-K04-01 Contract) */}
       <Card

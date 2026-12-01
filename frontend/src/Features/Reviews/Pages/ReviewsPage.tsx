@@ -28,6 +28,7 @@ import { Label } from "@/Components/Elements/Label";
 import { Textarea } from "@/Components/Elements/Textarea";
 import { Tabs, TabsList, TabsTrigger } from "@/Components/Elements/Tabs";
 import { PmChecklistSection } from "@/Components/Shared/PmChecklistSection";
+import { ApiErrorBanner } from "@/Components/Shared/ApiErrorBanner";
 import type { PmChecklistPayload } from "@/Services/ReviewService";
 import { formatDateTime } from "@/Utils/formatters";
 import { cn } from "@/Utils/cn";
@@ -51,7 +52,7 @@ export const ReviewsPage: React.FC = () => {
   const userRole = user?.role || "ASSIGNEE";
   const userId = user?.id;
 
-  const { tab, setTab, tabCounts, relevantTasks, refetch, isLoading, getEmptyMessage } =
+  const { tab, setTab, tabCounts, relevantTasks, refetch, isLoading, isError, error, getEmptyMessage } =
     useReviewsOverview();
 
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -209,6 +210,8 @@ export const ReviewsPage: React.FC = () => {
           </Button>
         </div>
       </Card>
+
+      {isError && <ApiErrorBanner error={error} onRetry={() => void refetch()} />}
 
       {/* Tabs */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border">

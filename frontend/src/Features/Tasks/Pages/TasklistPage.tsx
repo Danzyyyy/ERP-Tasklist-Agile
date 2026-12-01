@@ -12,6 +12,7 @@ import ApprovalModal from "@/Components/Modals/ApprovalModal";
 import WeeklyCycleClosureModal from "@/Components/Modals/WeeklyCycleClosureModal";
 import { Button } from "@/Components/Elements/Button";
 import { Card } from "@/Components/Elements/Card";
+import { ApiErrorBanner } from "@/Components/Shared/ApiErrorBanner";
 import { useAuth } from "@/Hooks/useAuth";
 import { useProject } from "@/Contexts/ProjectContext";
 import useGetTaskList from "@/Hooks/useGetTaskList";
@@ -34,6 +35,7 @@ export const TasklistPage: React.FC = () => {
     treeItems,
     deliverableStats,
     isLoading,
+    error,
     refetch,
     seed,
     seeding,
@@ -94,6 +96,8 @@ export const TasklistPage: React.FC = () => {
       </Card>
 
       {/* Sprint Deliverable Ratio Banner (FigCraft 1:1) */}
+      {error && <ApiErrorBanner error={error} onRetry={() => void refetch()} />}
+
       <TaskRatioBanner
         doneHours={deliverableStats.doneHours}
         totalEstimatedHours={deliverableStats.totalEstimatedHours}

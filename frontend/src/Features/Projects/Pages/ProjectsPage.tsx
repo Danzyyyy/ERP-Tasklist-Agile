@@ -14,6 +14,7 @@ import { Badge } from "@/Components/Elements/Badge";
 import { Card } from "@/Components/Elements/Card";
 import { Input } from "@/Components/Elements/Input";
 import { Tabs, TabsList, TabsTrigger } from "@/Components/Elements/Tabs";
+import { ApiErrorBanner } from "@/Components/Shared/ApiErrorBanner";
 import { cn } from "@/Utils/cn";
 import { toast } from "sonner";
 import {
@@ -37,9 +38,21 @@ export const ProjectsPage: React.FC = () => {
   useDocumentTitle("Daftar Proyek", "Portofolio Proyek & Manajemen Deliverable Anaheim ERP");
 
   const navigate = useNavigate();
-  const { projects, activeProjectId, activeProject, isLoadingProjects, setActiveProjectId } = useProject();
+  const {
+    projects,
+    activeProjectId,
+    activeProject,
+    isLoadingProjects,
+    projectsError,
+    guardError,
+    setActiveProjectId,
+    refetchProjects,
+    refetchGuard,
+  } = useProject();
 
   const {
+    error: modulesOverviewError,
+    refetch: refetchModulesOverview,
     isModuleModalOpen,
     setIsModuleModalOpen,
     isFeatureModalOpen,
@@ -48,7 +61,8 @@ export const ProjectsPage: React.FC = () => {
     handleCloseFeatureModal,
   } = useModulesOverview();
 
-  const { data: rawModules = [], isLoading: isLoadingModules } = useGetModuleList();
+  const { data: rawModules = [], isLoading: isLoadingModules, error: modulesListError, refetch: refetchModules } = useGetModuleList();
+  const pageError = projectsError || guardError || modulesOverviewError || modulesListError;
 
   const [activeTab, setActiveTab] = useState<"PROJECTS" | "MODULES">("PROJECTS");
   const [searchQuery, setSearchQuery] = useState("");
@@ -111,6 +125,18 @@ export const ProjectsPage: React.FC = () => {
           </Button>
         )}
       </Card>
+
+      {Boolean(pageError) && (
+        <ApiErrorBanner
+          error={pageError}
+          onRetry={() => {
+            void refetchProjects();
+            void refetchGuard();
+            void refetchModules();
+            void refetchModulesOverview();
+          }}
+        />
+      )}
 
       {/* Tabs */}
       <Tabs

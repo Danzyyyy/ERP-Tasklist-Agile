@@ -1,8 +1,9 @@
 // src/Contexts/AuthContext.tsx
-import React, { createContext, useCallback, useMemo, useState } from "react";
+import React, { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import AuthService from "@/Services/AuthService";
+import { AUTH_UNAUTHORIZED_EVENT } from "@/Services/Common/Base";
 import { AUTH_QUERY_KEYS } from "@/Constants/AuthConstant";
 import { sessionUtils } from "@/Utils/sessionUtils";
 import type { User, UserRole, DemoToken } from "@/Types/auth";
@@ -142,6 +143,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     },
     [queryClient],
   );
+
+  const isHandlingUnauthorizedRef = useRef(false);
+
+  useEffect(() => {
+    const handleUnauthorized = (event: Event) => {
+      if (isHandlingUnauthorizedRef.current) return;
+      isHandlingUnauthorizedRef.current = true;
+      sessionUtils.clearSession();
+      setTokenState(null);
+      setRoleState(null);
+      queryClient.clear();
+      const customEvent = event as CustomEvent<{ message?: string }>;
+      toast.error(customEvent.detail?.message || "Sesi berakhir. Silakan login kembali.");
+      setTimeout(() => {
+        isHandlingUnauthorizedRef.current = false;
+      }, 1500);
+    };
+
+    window.addEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized);
+    return () => window.removeEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized);
+  }, [queryClient]);
 
   const logout = useCallback(() => {
     sessionUtils.clearSession();

@@ -14,6 +14,7 @@ import WeeklyCycleClosureModal from "@/Components/Modals/WeeklyCycleClosureModal
 import { Avatar, AvatarFallback } from "@/Components/Elements/Avatar";
 import { Button } from "@/Components/Elements/Button";
 import { Card } from "@/Components/Elements/Card";
+import { ApiErrorBanner } from "@/Components/Shared/ApiErrorBanner";
 import { useProject } from "@/Contexts/ProjectContext";
 import useGetTaskList from "@/Hooks/useGetTaskList";
 import { useDocumentTitle } from "@/Hooks/useDocumentTitle";
@@ -39,6 +40,8 @@ export const KanbanPage: React.FC = () => {
     sprintMetrics,
     filters,
     setFilter,
+    isError,
+    error,
     isUpdatingStatus,
     canCreateTask,
     refetch,
@@ -123,6 +126,8 @@ export const KanbanPage: React.FC = () => {
         setFilter={setFilter}
         totalActiveCount={filteredTasks.length}
       />
+
+      {isError && <ApiErrorBanner error={error} onRetry={() => void refetch()} />}
 
       {/* 4 Kanban Columns (Stretches evenly on wide screens, horizontally scrollable on mobile/narrow viewports) */}
       <div className="flex gap-4 items-start overflow-x-auto pb-3 w-full scroll-smooth">
