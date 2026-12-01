@@ -215,19 +215,21 @@ export const ReviewsPage: React.FC = () => {
 
       {/* Tabs */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border">
-        <Tabs
-          value={tab}
-          onValueChange={(val) => setTab(val as ReviewTabType)}
-          variant="underline"
-          className="w-auto min-w-0"
-        >
-          <TabsList bordered={false}>
-            <TabsTrigger value="ALL">Semua ({tabCounts.all})</TabsTrigger>
-            <TabsTrigger value="STAGE_1">Sub-Tahap 1 ({tabCounts.stage1})</TabsTrigger>
-            <TabsTrigger value="STAGE_2">Sub-Tahap 2 ({tabCounts.stage2})</TabsTrigger>
-            <TabsTrigger value="SIGNOFF">Siap Sign-Off ({tabCounts.signoff})</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <div className="overflow-x-auto">
+          <Tabs
+            value={tab}
+            onValueChange={(val) => setTab(val as ReviewTabType)}
+            variant="underline"
+            className="w-auto min-w-max sm:min-w-0"
+          >
+            <TabsList bordered={false}>
+              <TabsTrigger value="ALL">Semua ({tabCounts.all})</TabsTrigger>
+              <TabsTrigger value="STAGE_1">Sub-Tahap 1 ({tabCounts.stage1})</TabsTrigger>
+              <TabsTrigger value="STAGE_2">Sub-Tahap 2 ({tabCounts.stage2})</TabsTrigger>
+              <TabsTrigger value="SIGNOFF">Siap Sign-Off ({tabCounts.signoff})</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
 
         <span className="text-xs text-muted-foreground font-mono self-end sm:self-auto pb-2 shrink-0">
           {relevantTasks.length} tugas dalam antrean saat ini

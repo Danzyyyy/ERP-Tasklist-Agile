@@ -76,7 +76,19 @@ npm install
 npm run dev
 ```
 
+Pastikan `frontend/.env` menggunakan `VITE_API_BASE_URL=/api/v1` agar seluruh panggilan API diteruskan melalui Vite dev proxy ke E-4 Backend (`http://127.0.0.1:8001`).
+
 Frontend berjalan di `http://localhost:5173`.
+
+### Akun Login F-1 Lokal & Panduan Pengguna
+
+- **Panduan Lengkap End-to-End:** Lihat [docs/USER_GUIDE_E4.md](docs/USER_GUIDE_E4.md).
+- **Akun Seed F-1 Aktif (`Password123!`):**
+  - `amaliyah.tl` (`TL` / `TECHNICAL_LEAD`) — Technical Lead
+  - `dwi.saputra` (`EMPLOYEE` / `ASSIGNEE`) — Pelaksana
+  - `maelani.tw` (`TW` / `ASSIGNEE`) — Technical Writer
+  - `yuril.salsabila` (`COO`) — Chief Operating Officer
+  - `super.admin` (`ADMIN`) — Super Admin
 
 ---
 

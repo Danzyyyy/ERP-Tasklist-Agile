@@ -129,10 +129,10 @@ export const KanbanPage: React.FC = () => {
 
       {isError && <ApiErrorBanner error={error} onRetry={() => void refetch()} />}
 
-      {/* 4 Kanban Columns (Stretches evenly on wide screens, horizontally scrollable on mobile/narrow viewports) */}
-      <div className="flex gap-4 items-start overflow-x-auto pb-3 w-full scroll-smooth">
+      {/* 4 Kanban Columns (Stretches evenly on wide screens, horizontally scrollable with snap on narrow viewports) */}
+      <div className="flex gap-4 items-start overflow-x-auto snap-x snap-mandatory pb-3 w-full scroll-smooth">
         {KANBAN_COLUMNS.map((col) => (
-          <div key={col.id} className="flex-1 min-w-[272px] lg:min-w-[260px]">
+          <div key={col.id} className="snap-start flex-1 min-w-[272px] lg:min-w-[250px]">
             <KanbanColumn
               column={col}
               tasks={columnTasksMap[col.id] || []}
