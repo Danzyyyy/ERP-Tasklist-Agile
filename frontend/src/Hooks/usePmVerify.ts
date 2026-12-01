@@ -1,7 +1,7 @@
 // src/Hooks/usePmVerify.ts
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import ReviewService from "@/Services/ReviewService";
+import ReviewService, { type PmChecklistPayload } from "@/Services/ReviewService";
 import { TASK_QUERY_KEYS } from "@/Constants/TaskConstant";
 import { PROGRESS_QUERY_KEYS } from "@/Constants/ProgressConstant";
 import { getErrorMessage } from "@/Utils/errorHandler";
@@ -10,9 +10,9 @@ export const usePmVerify = (taskId?: string, onSuccess?: () => void) => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async () => {
+    mutationFn: async (checklist?: PmChecklistPayload) => {
       if (!taskId) throw new Error("Task ID tidak valid");
-      const response = await ReviewService.pmVerify(taskId);
+      const response = await ReviewService.pmVerify(taskId, checklist);
       if (!response.success && response.status !== "success") {
         throw new Error(response.message || "Gagal melakukan verifikasi PM");
       }
@@ -34,4 +34,3 @@ export const usePmVerify = (taskId?: string, onSuccess?: () => void) => {
 };
 
 export default usePmVerify;
-

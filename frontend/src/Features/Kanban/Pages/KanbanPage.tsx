@@ -212,6 +212,8 @@ export const KanbanPage: React.FC = () => {
         isOpen={Boolean(reviewModalState)}
         onClose={() => setReviewModalState(null)}
         onSuccess={() => setReviewModalState(null)}
+        initialReviewType={reviewModalState?.initialReviewType}
+        initialResult={reviewModalState?.initialResult}
       />
       <SignOffModal
         task={signOffTask}

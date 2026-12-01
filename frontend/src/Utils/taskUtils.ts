@@ -107,11 +107,67 @@ export function getTaskStatusLabel(status: TaskStatus, isRework?: boolean): stri
   }
 }
 
+export const REVIEW_TYPE_LABELS: Record<ReviewType, string> = {
+  CODE_REVIEW: "Code Review (Pemeriksaan Kode)",
+  QA_TESTING: "QA Testing (Pengujian Skenario & QA)",
+  RESULT_REVIEW: "Result Review (Peninjauan Hasil Deliverable)",
+  ACCEPTANCE_REVIEW: "Acceptance Review (Uji Penerimaan Akhir)",
+};
+
+export function getReviewTypeLabel(reviewType: ReviewType): string {
+  return REVIEW_TYPE_LABELS[reviewType] ?? reviewType;
+}
+
 export function getExpectedReviewStages(taskType: TaskType = "DEVELOPMENT"): [ReviewType, ReviewType] {
   if (taskType === "DEVELOPMENT") {
     return ["CODE_REVIEW", "QA_TESTING"];
   }
   return ["RESULT_REVIEW", "ACCEPTANCE_REVIEW"];
+}
+
+export interface ReviewStageProgress {
+  stages: [ReviewType, ReviewType];
+  stage1Passed: boolean;
+  stage2Passed: boolean;
+  bothPassed: boolean;
+  activeStage: ReviewType;
+}
+
+/**
+ * Menghitung progres sub-tahap IN_REVIEW sejak penolakan (REJECTED) terakhir.
+ */
+export function getReviewStageStatus(task?: Task | null): ReviewStageProgress {
+  const stages = getExpectedReviewStages(task?.taskType ?? "DEVELOPMENT");
+  const logs = [...getTaskReviewLogs(task)].sort((a, b) => {
+    const ta = new Date(a.reviewedAt || a.createdAt || 0).getTime();
+    const tb = new Date(b.reviewedAt || b.createdAt || 0).getTime();
+    return ta - tb;
+  });
+
+  let stage1Passed = false;
+  let stage2Passed = false;
+
+  for (const log of logs) {
+    if (log.result === "REJECTED") {
+      stage1Passed = false;
+      stage2Passed = false;
+    } else if (log.result === "PASSED") {
+      if (log.reviewType === stages[0]) {
+        stage1Passed = true;
+      } else if (log.reviewType === stages[1] && stage1Passed) {
+        stage2Passed = true;
+      }
+    }
+  }
+
+  const activeStage = !stage1Passed ? stages[0] : stages[1];
+  return {
+    stages,
+    stage1Passed,
+    stage2Passed,
+    bothPassed: stage1Passed && stage2Passed,
+    activeStage,
+  };
 }
 
 /**

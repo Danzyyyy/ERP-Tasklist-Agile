@@ -6,7 +6,6 @@ export const SubmitReviewSchema = z
     review_type: z.enum([
       "CODE_REVIEW",
       "QA_TESTING",
-      "TESTING",
       "RESULT_REVIEW",
       "ACCEPTANCE_REVIEW",
     ]),
@@ -18,11 +17,10 @@ export const SubmitReviewSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["notes"],
-        message: "Catatan alasan penolakan / rework wajib diisi (minimal 3 karakter).",
+        message: "Catatan temuan wajib diisi minimal 3 karakter saat menolak (REJECTED).",
       });
     }
   });
 
 export type SubmitReviewInput = z.input<typeof SubmitReviewSchema>;
 export type SubmitReviewOutput = z.output<typeof SubmitReviewSchema>;
-

@@ -18,7 +18,15 @@ import { useSubmitReview } from "@/Hooks/useSubmitReview";
 import { usePmVerify } from "@/Hooks/usePmVerify";
 import { useTlSignoff } from "@/Hooks/useTlSignoff";
 import useGetEmployees from "@/Hooks/useGetEmployees";
-import { getReleaseState, getTaskReviewLogs, isExecutorRole, isTaskRework } from "@/Utils/taskUtils";
+import {
+  canRoleSubmitReview,
+  getReleaseState,
+  getReviewStageStatus,
+  getReviewTypeLabel,
+  getTaskReviewLogs,
+  isExecutorRole,
+  isTaskRework,
+} from "@/Utils/taskUtils";
 import { Check, CheckCircle2, AlertTriangle, RotateCcw, ShieldCheck, UserCheck, ArrowRight, Lock, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
@@ -45,6 +53,8 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
 
   const [notes, setNotes] = useState("");
   const [selectedAssigneeId, setSelectedAssigneeId] = useState<string>(task?.assigneeId || "");
+  const [selectedReviewerId, setSelectedReviewerId] = useState<string>(task?.reviewerId || "");
+  const [selectedTesterId, setSelectedTesterId] = useState<string>(task?.testerId || "");
 
   // Mutations
   const submitApprovalMutation = useSubmitApproval(task?.id, () => {
@@ -74,8 +84,10 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
   const releaseState = getReleaseState(task);
   const isRework = isTaskRework(task);
   const reviewLogs = getTaskReviewLogs(task);
+  const stageProgress = getReviewStageStatus(task);
   const isPmVerified = Boolean(task.isPmVerified);
   const isTlSigned = Boolean(task.isTlSigned);
+  const canSubmitActiveStage = canRoleSubmitReview(user?.role, stageProgress.activeStage, task, userId);
 
   // Dual-approval statuses
   const tlApproval = task.approvals?.find((a) => a.role === "TECHNICAL_LEAD");
@@ -177,33 +189,37 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
     });
   };
 
-  // Handlers for CODE_REVIEW decision
-  const handleCodeReviewDecision = async (decision: "PASSED" | "REJECTED") => {
-    if (!["TECHNICAL_LEAD", "PROJECT_MANAGER"].includes(userRole)) {
-      toast.error("Hanya Technical Lead atau Project Manager yang berwenang menilai Code Review.");
+  // Handlers for IN_REVIEW sub-stages (stage1 or stage2 based on taskType)
+  const handleActiveReviewDecision = async (decision: "PASSED" | "REJECTED") => {
+    const activeStage = stageProgress.activeStage;
+    if (!canSubmitActiveStage) {
+      toast.error(`Anda tidak ditugaskan sebagai pemeriksa/penguji pada tahap ${activeStage}.`);
       return;
     }
-    if (decision === "REJECTED" && !notes.trim()) {
-      toast.error("Wajib menyertakan catatan revisi saat menolak Code Review.");
+    if (decision === "REJECTED" && notes.trim().length < 3) {
+      toast.error("Catatan temuan wajib diisi minimal 3 karakter saat menolak (REJECTED).");
       return;
     }
     await submitReviewMutation.mutateAsync({
-      review_type: "CODE_REVIEW",
+      review_type: activeStage,
       result: decision,
-      notes: notes.trim() || "Code review disetujui (Pass).",
+      notes: notes.trim() || `Sub-tahap ${activeStage} disetujui (PASSED).`,
     });
   };
 
-  // Handlers for TESTING decision
-  const handleQaTestDecision = async (decision: "PASSED" | "REJECTED") => {
-    if (decision === "REJECTED" && !notes.trim()) {
-      toast.error("Wajib menyertakan temuan bug atau alasan revisi pengujian QA.");
+  const handleAssignReviewerTester = async () => {
+    const revEmp = f2Employees.find((e) => e.employeeId === selectedReviewerId);
+    const tstEmp = f2Employees.find((e) => e.employeeId === selectedTesterId);
+    if (!revEmp && !tstEmp) {
+      toast.error("Pilih minimal satu reviewer atau tester dari daftar pegawai F-2.");
       return;
     }
-    await submitReviewMutation.mutateAsync({
-      review_type: "TESTING",
-      result: decision,
-      notes: notes.trim() || (decision === "PASSED" ? "Semua skenario pengujian QA lolos." : "Terdapat bug pengujian."),
+    await assignTaskMutation.mutateAsync({
+      taskId: task.id,
+      reviewerId: revEmp?.employeeId ?? null,
+      reviewerName: revEmp?.name ?? null,
+      testerId: tstEmp?.employeeId ?? null,
+      testerName: tstEmp?.name ?? null,
     });
   };
 
@@ -273,26 +289,27 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
 
             {/* 4. IN_REVIEW Actions */}
             {status === "IN_REVIEW" && (
-              <div className="flex items-center gap-2">
-                {["TECHNICAL_LEAD", "PROJECT_MANAGER"].includes(userRole) && (
+              <div className="flex flex-wrap items-center gap-2">
+                {canSubmitActiveStage && !stageProgress.bothPassed && (
                   <>
                     <Button
                       type="button"
                       variant="destructiveSubtle"
-                      onClick={() => handleCodeReviewDecision("REJECTED")}
+                      onClick={() => handleActiveReviewDecision("REJECTED")}
                       disabled={submitReviewMutation.isPending}
                     >
                       <RotateCcw className="size-3.5" />
-                      <span>Tolak (Rework)</span>
+                      <span>Tolak {stageProgress.activeStage} (Rework)</span>
                     </Button>
                     <Button
                       type="button"
                       variant="outline"
-                      onClick={() => handleCodeReviewDecision("PASSED")}
+                      onClick={() => handleActiveReviewDecision("PASSED")}
                       disabled={submitReviewMutation.isPending}
+                      loading={submitReviewMutation.isPending}
                     >
                       <Check className="size-3.5" />
-                      <span>Lolos Sub-Tahap</span>
+                      <span>Lolos {stageProgress.activeStage}</span>
                     </Button>
                   </>
                 )}
@@ -479,20 +496,100 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
           </div>
         )}
 
-        {/* 4. FASE IN_REVIEW: REVIEW LOG & TWO-GATE DOD */}
+        {/* 4. FASE IN_REVIEW: SUB-STAGES PER TASKTYPE, REVIEWER/TESTER & TWO-GATE DOD */}
         {status === "IN_REVIEW" && (
           <div className="space-y-3">
+            {/* Sub-tahap IN_REVIEW sesuai taskType */}
             <Card size="md" className="space-y-3">
-              <h4 className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                <ShieldCheck className="size-4 text-primary" />
-                Catatan Peninjauan &amp; Pemeriksaan ({task.taskType})
-              </h4>
-              <Textarea
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Catatan hasil tinjauan atau temuan revisi..."
-                rows={2}
-              />
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                  <ShieldCheck className="size-4 text-primary" />
+                  Sub-Tahap Peninjauan ({task.taskType})
+                </h4>
+                <Badge variant="outline" size="xs" mono>
+                  Aktif: {stageProgress.bothPassed ? "SIAP SIGN-OFF" : stageProgress.activeStage}
+                </Badge>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div className="p-2.5 rounded-lg border border-border bg-muted/30 flex items-center justify-between gap-2">
+                  <div>
+                    <p className="font-semibold text-foreground">
+                      1. {getReviewTypeLabel(stageProgress.stages[0])}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      Pemeriksa: {task.reviewerName || "TL / PM"}
+                    </p>
+                  </div>
+                  <Badge variant={stageProgress.stage1Passed ? "APPROVED" : "PENDING"} size="xs">
+                    {stageProgress.stage1Passed ? "LOLOS" : "MENUNGGU"}
+                  </Badge>
+                </div>
+
+                <div className="p-2.5 rounded-lg border border-border bg-muted/30 flex items-center justify-between gap-2">
+                  <div>
+                    <p className="font-semibold text-foreground">
+                      2. {getReviewTypeLabel(stageProgress.stages[1])}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      Penguji: {task.testerName || "TL / PM"}
+                    </p>
+                  </div>
+                  <Badge variant={stageProgress.stage2Passed ? "APPROVED" : "PENDING"} size="xs">
+                    {stageProgress.stage2Passed ? "LOLOS" : "MENUNGGU"}
+                  </Badge>
+                </div>
+              </div>
+
+              {["TECHNICAL_LEAD", "PROJECT_MANAGER"].includes(userRole) && !employeesError && f2Employees.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-border/60 items-end">
+                  <div>
+                    <Label size="sm">Reviewer ({stageProgress.stages[0]})</Label>
+                    <Select sizeVariant="sm" value={selectedReviewerId} onChange={(e) => setSelectedReviewerId(e.target.value)}>
+                      <option value="">Default TL / PM</option>
+                      {f2Employees.map((emp) => (
+                        <option key={emp.employeeId} value={emp.employeeId}>
+                          {emp.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <div>
+                    <Label size="sm">Tester ({stageProgress.stages[1]})</Label>
+                    <Select sizeVariant="sm" value={selectedTesterId} onChange={(e) => setSelectedTesterId(e.target.value)}>
+                      <option value="">Default TL / PM</option>
+                      {f2Employees.map((emp) => (
+                        <option key={emp.employeeId} value={emp.employeeId}>
+                          {emp.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleAssignReviewerTester}
+                    disabled={assignTaskMutation.isPending}
+                  >
+                    Simpan Pemeriksa
+                  </Button>
+                </div>
+              )}
+
+              {!stageProgress.bothPassed && (
+                <div>
+                  <Label size="sm">
+                    Catatan Temuan / Review (Wajib jika Tolak / Rework)
+                  </Label>
+                  <Textarea
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Tuliskan hasil pemeriksaan atau temuan bug yang wajib diperbaiki..."
+                    rows={2}
+                  />
+                </div>
+              )}
             </Card>
 
             {/* Two-Gate DoD Status */}

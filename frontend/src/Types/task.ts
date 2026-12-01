@@ -13,7 +13,6 @@ export type ApprovalStatus = "PENDING" | "APPROVED" | "REJECTED";
 export type ReviewType =
   | "CODE_REVIEW"
   | "QA_TESTING"
-  | "TESTING"
   | "RESULT_REVIEW"
   | "ACCEPTANCE_REVIEW";
 
