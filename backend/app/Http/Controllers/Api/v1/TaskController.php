@@ -184,6 +184,7 @@ class TaskController extends Controller
             'status' => ['required', 'string', 'in:TODO,IN_PROGRESS,IN_REVIEW,DONE'],
             'assignee_id' => ['nullable', 'string'],
             'assignee_name' => ['nullable', 'string'],
+            'confirm_warnings' => ['sometimes', 'boolean'],
         ]);
 
         $authUser = $request->attributes->get('auth_user');
@@ -239,7 +240,8 @@ class TaskController extends Controller
             $task,
             $targetStatus,
             $request->input('assignee_id'),
-            $request->input('assignee_name')
+            $request->input('assignee_name'),
+            $request->boolean('confirm_warnings', false)
         );
 
         return response()->json([

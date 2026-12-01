@@ -33,11 +33,13 @@ const TaskService = {
     status: TaskStatus,
     assignee_id?: string | null,
     assignee_name?: string | null,
+    confirm_warnings?: boolean,
   ): Promise<ApiResponse<Task>> => {
     const response = await apiUtils.patch<ApiResponse<Task>>(`/tasks/${id}/status`, {
       status,
       assignee_id,
       assignee_name,
+      confirm_warnings,
     });
     return response.data;
   },

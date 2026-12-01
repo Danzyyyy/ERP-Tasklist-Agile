@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\v1\ModuleController;
 use App\Http\Controllers\Api\v1\ProgressController;
 use App\Http\Controllers\Api\v1\ReviewController;
 use App\Http\Controllers\Api\v1\TaskController;
+use App\Http\Controllers\Api\v1\TaskDependencyController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -42,6 +43,11 @@ Route::prefix('v1')->group(function () {
         Route::get('/tasks/{id}', [TaskController::class, 'show']);
         Route::patch('/tasks/{id}/status', [TaskController::class, 'updateStatus']);
         Route::patch('/tasks/{id}/assign', [TaskController::class, 'assign']);
+
+        // Task Dependencies (HARD_BLOCK / WARNING)
+        Route::get('/tasks/{taskId}/dependencies', [TaskDependencyController::class, 'index']);
+        Route::post('/tasks/{taskId}/dependencies', [TaskDependencyController::class, 'store']);
+        Route::delete('/tasks/{taskId}/dependencies/{dependencyId}', [TaskDependencyController::class, 'destroy']);
 
         // FTR-K04-03: Dual-Approval Task Release Gate
         Route::get('/tasks/{taskId}/approvals', [ApprovalController::class, 'index']);

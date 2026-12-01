@@ -18,8 +18,11 @@ use Illuminate\Validation\ValidationException;
 class TaskStateMachineService
 {
     public function __construct(
-        protected ExternalIntegrationService $integrationService
-    ) {}
+        protected ExternalIntegrationService $integrationService,
+        protected ?TaskDependencyService $dependencyService = null
+    ) {
+        $this->dependencyService ??= app(TaskDependencyService::class);
+    }
 
     /**
      * Initialize dual-approval and PM checklist records for newly created task.
@@ -149,7 +152,8 @@ class TaskStateMachineService
         Task $task,
         TaskStatus $targetStatus,
         ?string $assigneeId = null,
-        ?string $assigneeName = null
+        ?string $assigneeName = null,
+        bool $confirmWarnings = false
     ): Task {
         // Enforce rule: Terminal state protection - DONE and CANCELLED tasks cannot move
         if (in_array($task->status, [TaskStatus::DONE, TaskStatus::CANCELLED], true)) {
@@ -165,12 +169,30 @@ class TaskStateMachineService
             ]);
         }
 
-        // Enforce rule: To move to IN_PROGRESS, assignee is required
+        // Enforce rule: To move to IN_PROGRESS, assignee and prerequisite dependencies must be satisfied
         if ($targetStatus === TaskStatus::IN_PROGRESS) {
             if (empty($assigneeId) && empty($task->assignee_id)) {
                 throw ValidationException::withMessages([
                     'assignee' => ['Tentukan pelaksana (assignee) sebelum memulai pengerjaan tugas.']
                 ]);
+            }
+
+            $depCheck = $this->dependencyService->evaluateForStart($task);
+            if (!empty($depCheck['hardBlocks'])) {
+                $codes = implode(', ', array_column($depCheck['hardBlocks'], 'taskCode'));
+                throw ValidationException::withMessages([
+                    'dependencies' => ["Tugas belum dapat dimulai karena prasyarat HARD_BLOCK belum DONE: {$codes}."],
+                ]);
+            }
+
+            if (!empty($depCheck['warnings']) && !$confirmWarnings) {
+                throw new HttpResponseException(response()->json([
+                    'status' => 'warning',
+                    'code' => 'DEPENDENCY_WARNING_CONFIRMATION_REQUIRED',
+                    'requiresConfirmation' => true,
+                    'message' => 'Prasyarat WARNING belum DONE. Konfirmasi diperlukan untuk melanjutkan.',
+                    'warnings' => $depCheck['warnings'],
+                ], 409));
             }
 
             if ($assigneeId) {
