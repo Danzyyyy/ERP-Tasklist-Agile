@@ -55,4 +55,9 @@ return [
         'token' => env('E3_SERVICE_TOKEN', 'mock_tl'),
     ],
 
+    'f2' => [
+        'url' => env('F2_SERVICE_URL', 'http://127.0.0.1:8080/api/v1'),
+        'token' => env('F2_SERVICE_TOKEN'),
+    ],
+
 ];

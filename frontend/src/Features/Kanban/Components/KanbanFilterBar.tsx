@@ -4,6 +4,7 @@ import { Badge } from "@/Components/Elements/Badge";
 import { Card } from "@/Components/Elements/Card";
 import { Select } from "@/Components/Elements/Select";
 import { useProject } from "@/Contexts/ProjectContext";
+import { useGetEmployees } from "@/Hooks/useGetEmployees";
 import type { Module } from "@/Types/task";
 
 export interface KanbanFilterBarProps {
@@ -21,6 +22,7 @@ export interface KanbanFilterBarProps {
 export const KanbanFilterBar = memo<KanbanFilterBarProps>(
   ({ modules, filters, setFilter, totalActiveCount }) => {
     const { activeProject, activeProjectId } = useProject();
+    const { data: employees = [] } = useGetEmployees();
 
     return (
       <Card
@@ -45,7 +47,7 @@ export const KanbanFilterBar = memo<KanbanFilterBarProps>(
             </Select>
           </div>
 
-          {/* Semua PIC Dropdown */}
+          {/* Semua PIC Dropdown (Modul SDM F-2) */}
           <div className="w-40">
             <Select
               sizeVariant="sm"
@@ -53,11 +55,11 @@ export const KanbanFilterBar = memo<KanbanFilterBarProps>(
               onChange={(e) => setFilter("assignee_id", e.target.value)}
             >
               <option value="ALL">Semua PIC</option>
-              <option value="Ariel">Ariel (Frontend Dev)</option>
-              <option value="Fajri">Muhamad Fajri (Backend Dev)</option>
-              <option value="Fauzan">Fauzan (Technical Lead)</option>
-              <option value="Tubagus">Tubagus M. Wildan (PM)</option>
-              <option value="Valdric">Valdric (QA Tester)</option>
+              {employees.map((emp) => (
+                <option key={emp.employeeId} value={emp.employeeId}>
+                  {emp.name}{emp.position ? ` (${emp.position})` : ""}
+                </option>
+              ))}
             </Select>
           </div>
 

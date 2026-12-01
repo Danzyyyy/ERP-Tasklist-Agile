@@ -4,14 +4,18 @@ namespace App\Http\Controllers\Api\v1;
 
 use App\Http\Controllers\Controller;
 use App\Services\ExternalIntegrationService;
+use App\Services\F2EmployeeServiceClient;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class ExternalProjectController extends Controller
 {
     public function __construct(
-        protected ExternalIntegrationService $integrationService
-    ) {}
+        protected ExternalIntegrationService $integrationService,
+        protected ?F2EmployeeServiceClient $f2Client = null
+    ) {
+        $this->f2Client ??= app(F2EmployeeServiceClient::class);
+    }
 
     /**
      * Get list of projects for project switcher (Modul D-1 & Internal E-4).
@@ -111,6 +115,23 @@ class ExternalProjectController extends Controller
             'message' => $guard['message'],
             'data' => $guard['project'] ?? null,
         ], $guard['httpStatus'] ?? ($guard['allowed'] ? 200 : 422));
+    }
+
+    /**
+     * List employees from Modul SDM F-2 for task assignee dropdowns.
+     * Endpoint: GET /api/v1/employees
+     */
+    public function employees(Request $request): JsonResponse
+    {
+        $search = $request->input('q') ?? $request->input('search');
+        $result = $this->f2Client->listEmployees($request->bearerToken(), is_string($search) ? $search : null);
+
+        return response()->json([
+            'status' => $result['success'] ? 'success' : 'error',
+            'code' => $result['code'] ?? null,
+            'data' => $result['data'] ?? [],
+            'message' => $result['message'] ?? null,
+        ], $result['status'] ?? 200);
     }
 }
 

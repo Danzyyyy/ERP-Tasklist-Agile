@@ -10,6 +10,7 @@ use App\Http\Resources\ProjectTaskResource;
 use App\Models\Module;
 use App\Models\Task;
 use App\Services\ExternalIntegrationService;
+use App\Services\F2EmployeeServiceClient;
 use App\Services\TaskStateMachineService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,8 +19,11 @@ class TaskController extends Controller
 {
     public function __construct(
         protected TaskStateMachineService $stateMachine,
-        protected ExternalIntegrationService $integrationService
-    ) {}
+        protected ExternalIntegrationService $integrationService,
+        protected ?F2EmployeeServiceClient $f2Client = null
+    ) {
+        $this->f2Client ??= app(F2EmployeeServiceClient::class);
+    }
 
     /**
      * Get tasks with optional filters.
@@ -259,7 +263,7 @@ class TaskController extends Controller
     {
         $request->validate([
             'assignee_id' => ['nullable', 'string', 'required_without_all:reviewer_id,tester_id'],
-            'assignee_name' => ['nullable', 'string', 'required_with:assignee_id'],
+            'assignee_name' => ['nullable', 'string'],
             'reviewer_id' => ['nullable', 'string'],
             'reviewer_name' => ['nullable', 'string', 'required_with:reviewer_id'],
             'tester_id' => ['nullable', 'string'],
@@ -310,6 +314,25 @@ class TaskController extends Controller
             if ($request->filled($field)) {
                 $updates[$field] = $request->input($field);
             }
+        }
+
+        // Resolve assignee_name from Modul SDM F-2 when assignee_id is provided without name
+        if ($request->filled('assignee_id') && !$request->filled('assignee_name')) {
+            $employeeResult = $this->f2Client->findEmployee(
+                (string) $request->input('assignee_id'),
+                $request->bearerToken()
+            );
+
+            if (!$employeeResult['success']) {
+                $httpCode = ($employeeResult['status'] ?? 503) >= 500 ? 503 : 422;
+                return response()->json([
+                    'status' => 'error',
+                    'code' => $httpCode === 503 ? 'UPSTREAM_UNAVAILABLE' : 'INVALID_EMPLOYEE_ID',
+                    'message' => $employeeResult['message'] ?? 'Validasi pegawai F-2 gagal.',
+                ], $httpCode);
+            }
+
+            $updates['assignee_name'] = $employeeResult['data']['name'];
         }
 
         $task->update($updates);

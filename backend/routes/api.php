@@ -73,7 +73,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/projects/{projectId}/tasks', [TaskController::class, 'projectTasks']);
         Route::get('/modules/{moduleId}/progress', [ProgressController::class, 'getModuleProgress']);
 
-        // Integrasi Eksternal: Modul E-3 (Execution Readiness & Planning References) & Modul D-1 (Project Intake)
+        // Integrasi Eksternal: Modul F-2 (SDM), Modul E-3, & Modul D-1
+        Route::get('/employees', [ExternalProjectController::class, 'employees']);
         Route::get('/projects', [ExternalProjectController::class, 'projectsIndex']);
         Route::get('/projects/{projectId}/execution-readiness', [ExternalProjectController::class, 'executionReadiness']);
         Route::get('/projects/{projectId}/planning-references', [ExternalProjectController::class, 'planningReferences']);
