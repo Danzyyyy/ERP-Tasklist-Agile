@@ -4,18 +4,7 @@ export type ComplexityWeight = "LOW" | "MEDIUM" | "HIGH";
 
 export type TaskType = "DEVELOPMENT" | "OPERATIONAL" | "ADMINISTRATIVE" | "OTHER";
 
-// Keep existing statuses until F-03 while ensuring TaskStatus supports all values cleanly
-export type TaskStatus =
-  | "DRAFT"
-  | "RELEASED"
-  | "DEVELOPMENT"
-  | "CODE_REVIEW"
-  | "TESTING"
-  | "TODO"
-  | "IN_PROGRESS"
-  | "IN_REVIEW"
-  | "DONE"
-  | "CANCELLED";
+export type TaskStatus = "TODO" | "IN_PROGRESS" | "IN_REVIEW" | "DONE" | "CANCELLED";
 
 export type ReleaseState = "DRAFT" | "RELEASED" | "REJECTED";
 

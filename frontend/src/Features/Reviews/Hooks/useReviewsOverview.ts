@@ -43,10 +43,7 @@ export function useReviewsOverview() {
       // 3. DONE (telah disahkan)
       // Tugas DRAFT, RELEASED, dan DEVELOPMENT tidak boleh masuk antrean review!
       return projectTasks.filter(
-        (t) =>
-          t.status === "CODE_REVIEW" ||
-          t.status === "TESTING" ||
-          t.status === "DONE",
+        (t) => t.status === "IN_REVIEW" || t.status === "DONE",
       );
     },
   });
@@ -58,9 +55,13 @@ export function useReviewsOverview() {
     let signoff = 0;
 
     allReviewTasks.forEach((t) => {
-      if (t.status === "CODE_REVIEW") codeReview++;
-      if (t.status === "TESTING") testing++;
-      if (t.status === "TESTING" || t.status === "DONE") signoff++;
+      if (t.status === "IN_REVIEW") {
+        codeReview++;
+        testing++;
+        signoff++;
+      } else if (t.status === "DONE") {
+        signoff++;
+      }
     });
 
     return {
@@ -75,11 +76,11 @@ export function useReviewsOverview() {
   const relevantTasks = useMemo(() => {
     switch (tab) {
       case "CODE_REVIEW":
-        return allReviewTasks.filter((t) => t.status === "CODE_REVIEW");
+        return allReviewTasks.filter((t) => t.status === "IN_REVIEW");
       case "TESTING":
-        return allReviewTasks.filter((t) => t.status === "TESTING");
+        return allReviewTasks.filter((t) => t.status === "IN_REVIEW");
       case "SIGNOFF":
-        return allReviewTasks.filter((t) => t.status === "TESTING" || t.status === "DONE");
+        return allReviewTasks.filter((t) => t.status === "IN_REVIEW" || t.status === "DONE");
       case "ALL":
       default:
         return allReviewTasks;

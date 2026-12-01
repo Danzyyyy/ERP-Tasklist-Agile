@@ -43,9 +43,9 @@ export const DashboardPage: React.FC = () => {
   } = useDashboardMetrics(tasks, effectiveMetrics.progressPercentage);
 
   const handleTaskClick = (t: Task) => {
-    if (t.status === "DRAFT") {
+    if (t.status === "TODO") {
       goToTasks();
-    } else if (t.status === "CODE_REVIEW" || t.status === "TESTING") {
+    } else if (t.status === "IN_REVIEW") {
       navigate(ROUTE_PATHS.REVIEWS);
     } else {
       goToKanban();

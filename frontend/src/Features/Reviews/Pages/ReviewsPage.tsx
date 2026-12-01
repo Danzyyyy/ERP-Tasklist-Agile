@@ -94,7 +94,7 @@ export const ReviewsPage: React.FC = () => {
       toast.error("Wajib menyertakan catatan / alasan penolakan sebelum mengembalikan tugas ke development.");
       return;
     }
-    const revType = currentTask.status === "CODE_REVIEW" ? "CODE_REVIEW" : "TESTING";
+    const revType = currentTask.taskType && currentTask.taskType !== "DEVELOPMENT" ? "RESULT_REVIEW" : "CODE_REVIEW";
     await submitReviewMutation.mutateAsync({
       review_type: revType,
       result: "REJECTED",
@@ -287,33 +287,33 @@ export const ReviewsPage: React.FC = () => {
 
             {/* 3 Stage Progress Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {/* Stage 1: Code Review */}
+              {/* Stage 1: Code Review / Result Review */}
               <div
                 className={cn(
                   "p-3 rounded-xl border flex items-center gap-2.5",
-                  currentTask.status === "CODE_REVIEW"
+                  currentTask.status === "IN_REVIEW"
                     ? "border-primary bg-primary/5 ring-1 ring-primary"
-                    : currentTask.status === "TESTING" || currentTask.status === "DONE"
+                    : currentTask.status === "DONE"
                       ? "border-success-subtle-border bg-success-subtle/40 text-success-subtle-foreground"
                       : "border-border bg-card",
                 )}
               >
-                {currentTask.status === "TESTING" || currentTask.status === "DONE" ? (
+                {currentTask.status === "DONE" ? (
                   <Check className="size-4 text-success shrink-0" />
                 ) : (
                   <Clock className="size-4 text-primary shrink-0" />
                 )}
                 <div>
-                  <h5 className="text-xs font-bold text-foreground">1. Code Review</h5>
-                  <p className="text-[10px] text-muted-foreground mt-0.5">{currentTask.status === "CODE_REVIEW" ? "Menunggu review TL/PM" : "Disetujui"}</p>
+                  <h5 className="text-xs font-bold text-foreground">1. Sub-Tahap Review</h5>
+                  <p className="text-[10px] text-muted-foreground mt-0.5">{currentTask.status === "IN_REVIEW" ? "Ditinjau TL/PM" : "Disetujui"}</p>
                 </div>
               </div>
 
-              {/* Stage 2: QA Testing */}
+              {/* Stage 2: QA Testing / Acceptance */}
               <div
                 className={cn(
                   "p-3 rounded-xl border flex items-center gap-2.5",
-                  currentTask.status === "TESTING"
+                  currentTask.status === "IN_REVIEW"
                     ? "border-primary bg-primary/5 ring-1 ring-primary"
                     : currentTask.status === "DONE"
                       ? "border-success-subtle-border bg-success-subtle/40 text-success-subtle-foreground"
@@ -322,9 +322,9 @@ export const ReviewsPage: React.FC = () => {
               >
                 {currentTask.status === "DONE" ? <Check className="size-4 text-success shrink-0" /> : <Clock className="size-4 text-muted-foreground shrink-0" />}
                 <div>
-                  <h5 className="text-xs font-bold text-foreground">2. QA Testing</h5>
+                  <h5 className="text-xs font-bold text-foreground">2. Pengujian / Penerimaan</h5>
                   <p className="text-[10px] text-muted-foreground mt-0.5">
-                    {currentTask.status === "TESTING" ? "Sedang diuji Tester" : currentTask.status === "DONE" ? "Lolos pengujian" : "Belum dimulai"}
+                    {currentTask.status === "IN_REVIEW" ? "Menunggu validasi" : currentTask.status === "DONE" ? "Lolos pengujian" : "Belum dimulai"}
                   </p>
                 </div>
               </div>
@@ -387,7 +387,7 @@ export const ReviewsPage: React.FC = () => {
                 {/* Left Sub: Review Form & Decision */}
                 <div className="space-y-4">
                   <div className="space-y-3">
-                    <h4 className="text-xs font-bold text-foreground">Pemeriksaan {currentTask.status === "CODE_REVIEW" ? "Code Review" : "QA Testing"}</h4>
+                    <h4 className="text-xs font-bold text-foreground">Pemeriksaan IN_REVIEW ({currentTask.taskType})</h4>
 
                     <div className="grid grid-cols-2 gap-2">
                       <Button
@@ -436,29 +436,30 @@ export const ReviewsPage: React.FC = () => {
                     </div>
 
                     {/* Actions for current phase */}
-                    <div className="pt-1">
-                      {currentTask.status === "CODE_REVIEW" && (
-                        <Button
-                          type="button"
-                          variant={reviewDecision === "PASS" ? "default" : "destructive"}
-                          onClick={reviewDecision === "PASS" ? handlePassCodeReview : handleRejectToDevelopment}
-                          loading={submitReviewMutation.isPending}
-                          className="w-full"
-                        >
-                          {reviewDecision === "PASS" ? "Loloskan Code Review (Maju ke Testing)" : "Tolak & Kembalikan ke Development (Rework)"}
-                        </Button>
-                      )}
-
-                      {currentTask.status === "TESTING" && (
-                        <Button
-                          type="button"
-                          variant={reviewDecision === "PASS" ? "success" : "destructive"}
-                          onClick={reviewDecision === "PASS" ? handlePassTesting : handleRejectToDevelopment}
-                          loading={submitReviewMutation.isPending}
-                          className="w-full"
-                        >
-                          {reviewDecision === "PASS" ? "Catat Lolos QA Testing" : "Tolak & Kembalikan ke Development (Rework)"}
-                        </Button>
+                    <div className="pt-1 flex flex-col gap-2">
+                      {currentTask.status === "IN_REVIEW" && (
+                        <>
+                          <Button
+                            type="button"
+                            variant={reviewDecision === "PASS" ? "default" : "destructive"}
+                            onClick={reviewDecision === "PASS" ? handlePassCodeReview : handleRejectToDevelopment}
+                            loading={submitReviewMutation.isPending}
+                            className="w-full"
+                          >
+                            {reviewDecision === "PASS" ? "Loloskan Sub-Tahap 1" : "Tolak & Kembalikan ke IN_PROGRESS (Rework)"}
+                          </Button>
+                          {reviewDecision === "PASS" && (
+                            <Button
+                              type="button"
+                              variant="success"
+                              onClick={handlePassTesting}
+                              loading={submitReviewMutation.isPending}
+                              className="w-full"
+                            >
+                              Catat Lolos Sub-Tahap 2
+                            </Button>
+                          )}
+                        </>
                       )}
                     </div>
                   </div>
@@ -588,7 +589,7 @@ export const ReviewsPage: React.FC = () => {
                 </Button>
 
                 <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-                  {currentTask.status === "CODE_REVIEW" && (
+                  {currentTask.status === "IN_REVIEW" && (
                     <Button
                       type="button"
                       variant="default"
@@ -596,12 +597,12 @@ export const ReviewsPage: React.FC = () => {
                       loading={submitReviewMutation.isPending}
                       className="w-full sm:w-auto"
                     >
-                      <span>Loloskan Code Review</span>
+                      <span>Loloskan Sub-Tahap Review</span>
                       <ArrowRight className="size-3.5" />
                     </Button>
                   )}
 
-                  {currentTask.status === "TESTING" && !isPmVerified && (
+                  {currentTask.status === "IN_REVIEW" && !isPmVerified && (
                     <Button
                       type="button"
                       variant="default"
@@ -615,7 +616,7 @@ export const ReviewsPage: React.FC = () => {
                     </Button>
                   )}
 
-                  {currentTask.status === "TESTING" && isPmVerified && !isTlSigned && (
+                  {currentTask.status === "IN_REVIEW" && isPmVerified && !isTlSigned && (
                     <Button
                       type="button"
                       variant="default"

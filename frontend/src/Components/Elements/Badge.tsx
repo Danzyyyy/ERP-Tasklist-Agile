@@ -21,13 +21,16 @@ export const badgeVariants = cva(
         cyan: "bg-cyan-subtle text-cyan-subtle-foreground border-cyan-subtle-border",
         indigo: "bg-primary-subtle text-primary border-primary-subtle-border",
 
-        // Agile Lifecycle Statuses (FigCraft Specimen 05)
-        DRAFT: "bg-muted text-muted-foreground border-border",
-        RELEASED: "bg-purple-subtle text-purple-subtle-foreground border-purple-subtle-border",
-        DEVELOPMENT: "bg-primary-subtle text-primary border-primary-subtle-border",
-        CODE_REVIEW: "bg-purple-subtle text-purple-subtle-foreground border-purple-subtle-border",
-        TESTING: "bg-cyan-subtle text-cyan-subtle-foreground border-cyan-subtle-border",
+        // Agile Lifecycle Statuses (4-Column Kanban + CANCELLED + Release Phase)
+        TODO: "bg-muted text-muted-foreground border-border",
+        IN_PROGRESS: "bg-primary-subtle text-primary border-primary-subtle-border",
+        IN_REVIEW: "bg-purple-subtle text-purple-subtle-foreground border-purple-subtle-border",
         DONE: "bg-success-subtle text-success-subtle-foreground border-success-subtle-border",
+        CANCELLED: "bg-destructive-subtle text-destructive-subtle-foreground border-destructive-subtle-border",
+
+        // TODO Release Phase Badges
+        DRAFT: "bg-muted text-muted-foreground border-border",
+        RELEASED: "bg-cyan-subtle text-cyan-subtle-foreground border-cyan-subtle-border",
 
         // Approval Statuses
         PENDING: "bg-muted text-muted-foreground border-border",

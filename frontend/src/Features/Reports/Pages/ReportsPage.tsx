@@ -23,8 +23,9 @@ import {
   DataTableRow,
 } from "@/Components/Elements/DataTable";
 import { ROUTE_PATHS } from "@/Constants/RouteConstant";
-import { getAvatarTone, getInitials, getTaskAssigneeName, isTaskRework } from "@/Utils/taskUtils";
+import { getAvatarTone, getInitials, getTaskAssigneeName, getTaskStatusLabel, isTaskRework } from "@/Utils/taskUtils";
 import { cn } from "@/Utils/cn";
+import type { Task } from "@/Types/task";
 import { RefreshCw, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
 
@@ -56,28 +57,11 @@ export const ReportsPage: React.FC = () => {
     0,
   );
 
-  const getStageLabel = (status: string, isRework?: boolean) => {
-    if (status === "DEVELOPMENT" && isRework) return "Development · Rework";
-    switch (status) {
-      case "CODE_REVIEW":
-        return "Code Review";
-      case "TESTING":
-        return "Testing · Menunggu PM";
-      case "DEVELOPMENT":
-        return "In Development";
-      case "RELEASED":
-        return "Released";
-      case "DRAFT":
-        return "Draft · PM Pending";
-      case "DONE":
-        return "Done";
-      default:
-        return status;
-    }
-  };
+  const getStageLabel = (status: Task["status"], isRework?: boolean) =>
+    getTaskStatusLabel(status, isRework);
 
-  const getStageBadgeVariant = (status: string, isRework?: boolean) => {
-    if (status === "DEVELOPMENT" && isRework) return "REWORK";
+  const getStageBadgeVariant = (status: Task["status"], isRework?: boolean) => {
+    if (status === "IN_PROGRESS" && isRework) return "REWORK";
     return status;
   };
 

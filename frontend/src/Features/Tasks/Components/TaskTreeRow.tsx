@@ -8,7 +8,7 @@ import { Button } from "@/Components/Elements/Button";
 import { Badge } from "@/Components/Elements/Badge";
 import { DataTableCell } from "@/Components/Elements/DataTable";
 import { TreeTableRow, TreeTableSkeletonRows } from "@/Components/Elements/TreeTable";
-import { getInitials, getAvatarTone } from "@/Utils/taskUtils";
+import { getInitials, getAvatarTone, getReleaseState, getReleaseStateLabel, getTaskStatusLabel, isTaskRework } from "@/Utils/taskUtils";
 import { cn } from "@/Utils/cn";
 
 const ModuleHoursCell: React.FC<{ moduleId: string }> = ({ moduleId }) => {
@@ -130,17 +130,13 @@ export const TaskTreeRow = memo<TaskTreeRowProps>(
     const picInitial = hasAssignee ? getInitials(picName) : "—";
     const picTone = hasAssignee ? getAvatarTone(picInitial) : "slate";
 
+    const releaseState = getReleaseState(task);
     const tlApproval = task.approvals?.find((a) => a.role === "TECHNICAL_LEAD");
     const pmApproval = task.approvals?.find((a) => a.role === "PROJECT_MANAGER");
-    const isTlApproved = tlApproval?.status === "APPROVED" || task.status !== "DRAFT";
-    const isPmApproved = pmApproval?.status === "APPROVED" || task.status !== "DRAFT";
+    const isTlApproved = tlApproval?.status === "APPROVED" || task.status !== "TODO";
+    const isPmApproved = pmApproval?.status === "APPROVED" || task.status !== "TODO";
 
-    const statusLabel =
-      task.status === "DEVELOPMENT"
-        ? "DEVELOPMENT"
-        : task.status === "CODE_REVIEW"
-          ? "CODE REVIEW"
-          : task.status;
+    const statusLabel = getTaskStatusLabel(task.status, isTaskRework(task));
 
     const rowLevel = item.depth >= 2 ? "item-nested" : "item-direct";
 
@@ -195,7 +191,7 @@ export const TaskTreeRow = memo<TaskTreeRowProps>(
           density="compact"
           nowrap
           onClick={(e) => {
-            if (task.status === "DRAFT" && onOpenApproval) {
+            if (task.status === "TODO" && releaseState !== "RELEASED" && onOpenApproval) {
               e.stopPropagation();
               onOpenApproval(task);
             }
@@ -213,9 +209,16 @@ export const TaskTreeRow = memo<TaskTreeRowProps>(
 
         {/* Tahapan */}
         <DataTableCell density="compact" nowrap>
-          <Badge variant={task.status} size="sm">
-            {statusLabel}
-          </Badge>
+          <div className="flex items-center gap-1">
+            <Badge variant={task.status} size="sm">
+              {statusLabel}
+            </Badge>
+            {task.status === "TODO" && (
+              <Badge variant={releaseState} size="xs" casing="normal">
+                {getReleaseStateLabel(releaseState)}
+              </Badge>
+            )}
+          </div>
         </DataTableCell>
 
         {/* Aksi */}

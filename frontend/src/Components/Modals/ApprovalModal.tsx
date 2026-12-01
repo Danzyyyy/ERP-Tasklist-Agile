@@ -127,9 +127,9 @@ export const ApprovalModal = memo<ApprovalModalProps>(({ task, isOpen, onClose }
         <div className="p-3 rounded-lg bg-primary-subtle/50 border border-primary-subtle-border flex items-start gap-2 text-[11px] text-primary-subtle-foreground leading-relaxed">
           <Info className="size-4 text-primary shrink-0 mt-0.5" />
           <div>
-            <b>Aturan Rilis Tugas:</b> Tugas baru resmi berstatus <b>RELEASED</b> dan masuk ke
-            papan Agile Kanban setelah <b>Technical Lead dan Project Manager</b> memberikan
-            persetujuan (APPROVED). Bila baru satu pihak, status tugas tetap <b>DRAFT</b>.
+            <b>Aturan Rilis Tugas:</b> Tugas baru berada pada kolom <b>Belum Dikerjakan (TODO)</b>{" "}
+            dengan fase <b>Disusun</b>, dan beralih ke fase <b>Siap (Released)</b> setelah{" "}
+            <b>Technical Lead dan Project Manager</b> sama-sama memberikan persetujuan (APPROVED).
           </div>
         </div>
 

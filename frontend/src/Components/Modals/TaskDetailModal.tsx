@@ -18,7 +18,7 @@ import { useSubmitReview } from "@/Hooks/useSubmitReview";
 import { usePmVerify } from "@/Hooks/usePmVerify";
 import { useTlSignoff } from "@/Hooks/useTlSignoff";
 import { DEMO_DEVELOPERS } from "@/Features/Kanban/Constants/KanbanConstant";
-import { isTaskRework, getTaskReviewLogs } from "@/Utils/taskUtils";
+import { getReleaseState, getTaskReviewLogs, isExecutorRole, isTaskRework } from "@/Utils/taskUtils";
 import { Check, CheckCircle2, AlertTriangle, RotateCcw, ShieldCheck, UserCheck, ArrowRight, Lock } from "lucide-react";
 import { toast } from "sonner";
 
@@ -64,6 +64,7 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
   if (!task) return null;
 
   const status = task.status;
+  const releaseState = getReleaseState(task);
   const isRework = isTaskRework(task);
   const reviewLogs = getTaskReviewLogs(task);
   const isPmVerified = Boolean(task.isPmVerified);
@@ -76,35 +77,35 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
   // Dynamic Title & Header info
   const getHeaderInfo = () => {
     switch (status) {
-      case "DRAFT":
+      case "TODO":
+        return releaseState === "RELEASED"
+          ? {
+              title: "Penugasan & Mulai Pengerjaan (TODO · Siap)",
+              desc: "Tugas telah lolos Dual-Approval TL & PM. Tentukan pelaksana (PIC) untuk mulai Dikerjakan.",
+              tone: "indigo",
+            }
+          : {
+              title: "Persetujuan Rilis Tugas (Dual-Approval Gate)",
+              desc: "Tugas pada fase Disusun memerlukan persetujuan terpisah dari TL & PM sebelum dapat dikerjakan.",
+              tone: "slate",
+            };
+      case "IN_PROGRESS":
         return {
-          title: "Persetujuan Rilis Tugas (Dual-Approval Gate)",
-          desc: "Tugas baru berstatus DRAFT memerlukan persetujuan terpisah dari TL & PM sebelum dapat dikerjakan.",
-          tone: "slate",
-        };
-      case "RELEASED":
-        return {
-          title: "Penugasan & Mulai Pengerjaan (Released Task)",
-          desc: "Tugas telah disahkan rilis. Tentukan pengembang pelaksana (PIC) untuk menarik ke fase Development.",
-          tone: "indigo",
-        };
-      case "DEVELOPMENT":
-        return {
-          title: isRework ? "Perbaikan Revisi Tugas (Rework In Progress)" : "Eksekusi Pengerjaan Tugas (Development)",
-          desc: isRework ? "Tugas dikembalikan dari tahap pengujian. Perbaiki temuan sebelum mengajukan kembali." : "Tugas sedang dalam proses pengerjaan oleh pengembang terkait.",
+          title: isRework ? "Perbaikan Revisi Tugas (Rework Dikerjakan)" : "Eksekusi Pengerjaan Tugas (Dikerjakan)",
+          desc: isRework ? "Tugas dikembalikan dari tahap Ditinjau. Perbaiki temuan sebelum mengajukan peninjauan ulang." : "Tugas sedang dalam proses pengerjaan oleh pelaksana terkait.",
           tone: isRework ? "amber" : "blue",
         };
-      case "CODE_REVIEW":
+      case "IN_REVIEW":
         return {
-          title: "Pemeriksaan Kualitas Kode (Code Review)",
-          desc: "Tinjau arsitektur, clean code, dan keselarasan kontrak API sebelum diserahkan ke pengujian QA.",
+          title: "Peninjauan Kualitas & Two-Gate DoD (Ditinjau)",
+          desc: "Selesaikan sub-tahap pemeriksaan sesuai taskType, ceklis PM (3 item), dan otorisasi akhir TL.",
           tone: "purple",
         };
-      case "TESTING":
+      case "CANCELLED":
         return {
-          title: "Pengujian Kualitas & Two-Gate DoD (QA Testing)",
-          desc: "Verifikasi skenario uji QA, lengkapi ceklis PM (Gerbang 1), dan otorisasi akhir TL (Gerbang 2).",
-          tone: "cyan",
+          title: "Tugas Dibatalkan (Cancelled)",
+          desc: "Tugas ini telah dibatalkan berdasarkan MoM perubahan aktif dan dikeluarkan dari kalkulasi progres.",
+          tone: "slate",
         };
       case "DONE":
       default:
@@ -118,7 +119,7 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
 
   const header = getHeaderInfo();
 
-  // Handlers for DRAFT approval
+  // Handlers for TODO (DRAFT/REJECTED) approval
   const handleApproval = async (decision: "APPROVED" | "REJECTED") => {
     if (!["TECHNICAL_LEAD", "PROJECT_MANAGER"].includes(userRole)) {
       toast.error("Hanya Technical Lead atau Project Manager yang berwenang memberikan approval rilis.");
@@ -130,11 +131,11 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
     });
   };
 
-  // Handlers for RELEASED -> DEVELOPMENT
+  // Handlers for TODO (RELEASED) -> IN_PROGRESS
   const handleStartDevelopment = async () => {
     const dev = DEMO_DEVELOPERS.find((d) => d.id === selectedAssigneeId) || DEMO_DEVELOPERS[0];
-    if (userRole === "DEVELOPER" && userId && dev.id !== userId) {
-      toast.error("Pengembang hanya boleh menugaskan dirinya sendiri.");
+    if (isExecutorRole(user?.role) && userId && dev.id !== userId) {
+      toast.error("Pelaksana hanya boleh menugaskan dirinya sendiri.");
       return;
     }
 
@@ -147,7 +148,7 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
 
       await updateStatusMutation.mutateAsync({
         taskId: task.id,
-        status: "DEVELOPMENT",
+        status: "IN_PROGRESS",
         assigneeId: dev.id,
         assigneeName: dev.name,
       });
@@ -156,11 +157,11 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
     }
   };
 
-  // Handlers for DEVELOPMENT -> CODE_REVIEW
+  // Handlers for IN_PROGRESS -> IN_REVIEW
   const handleRequestCodeReview = async () => {
     await updateStatusMutation.mutateAsync({
       taskId: task.id,
-      status: "CODE_REVIEW",
+      status: "IN_REVIEW",
     });
   };
 
@@ -209,8 +210,8 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
 
           {/* Dynamic Footer Actions Based on Phase */}
           <div className="flex items-center gap-2">
-            {/* 1. DRAFT Actions */}
-            {status === "DRAFT" && ["TECHNICAL_LEAD", "PROJECT_MANAGER"].includes(userRole) && (
+            {/* 1. TODO (DRAFT/REJECTED) Actions */}
+            {status === "TODO" && releaseState !== "RELEASED" && ["TECHNICAL_LEAD", "PROJECT_MANAGER"].includes(userRole) && (
               <>
                 <Button
                   type="button"
@@ -232,68 +233,56 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
               </>
             )}
 
-            {/* 2. RELEASED Actions */}
-            {status === "RELEASED" && (
+            {/* 2. TODO (RELEASED) Actions */}
+            {status === "TODO" && releaseState === "RELEASED" && (
               <Button
                 type="button"
                 onClick={handleStartDevelopment}
                 disabled={assignTaskMutation.isPending || updateStatusMutation.isPending}
                 loading={assignTaskMutation.isPending || updateStatusMutation.isPending}
               >
-                <span>Mulai Development</span>
+                <span>Mulai Pengerjaan</span>
                 <ArrowRight className="size-3.5" />
               </Button>
             )}
 
-            {/* 3. DEVELOPMENT Actions */}
-            {status === "DEVELOPMENT" && (
+            {/* 3. IN_PROGRESS Actions */}
+            {status === "IN_PROGRESS" && (
               <Button
                 type="button"
                 onClick={handleRequestCodeReview}
                 disabled={updateStatusMutation.isPending}
                 loading={updateStatusMutation.isPending}
               >
-                <span>Ajukan Code Review</span>
+                <span>Ajukan Peninjauan</span>
                 <ArrowRight className="size-3.5" />
               </Button>
             )}
 
-            {/* 4. CODE_REVIEW Actions */}
-            {status === "CODE_REVIEW" && ["TECHNICAL_LEAD", "PROJECT_MANAGER"].includes(userRole) && (
-              <>
-                <Button
-                  type="button"
-                  variant="destructiveSubtle"
-                  onClick={() => handleCodeReviewDecision("REJECTED")}
-                  disabled={submitReviewMutation.isPending}
-                >
-                  <RotateCcw className="size-3.5" />
-                  <span>Minta Revisi (Rework)</span>
-                </Button>
-                <Button
-                  type="button"
-                  onClick={() => handleCodeReviewDecision("PASSED")}
-                  disabled={submitReviewMutation.isPending}
-                  loading={submitReviewMutation.isPending}
-                >
-                  <Check className="size-3.5" />
-                  <span>Loloskan ke QA Testing</span>
-                </Button>
-              </>
-            )}
-
-            {/* 5. TESTING Actions */}
-            {status === "TESTING" && (
+            {/* 4. IN_REVIEW Actions */}
+            {status === "IN_REVIEW" && (
               <div className="flex items-center gap-2">
-                {["TESTER", "TECHNICAL_LEAD", "PROJECT_MANAGER"].includes(userRole) && (
-                  <Button
-                    type="button"
-                    variant="destructiveSubtle"
-                    onClick={() => handleQaTestDecision("REJECTED")}
-                    disabled={submitReviewMutation.isPending}
-                  >
-                    QA Reject (Rework)
-                  </Button>
+                {["TECHNICAL_LEAD", "PROJECT_MANAGER"].includes(userRole) && (
+                  <>
+                    <Button
+                      type="button"
+                      variant="destructiveSubtle"
+                      onClick={() => handleCodeReviewDecision("REJECTED")}
+                      disabled={submitReviewMutation.isPending}
+                    >
+                      <RotateCcw className="size-3.5" />
+                      <span>Tolak (Rework)</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => handleCodeReviewDecision("PASSED")}
+                      disabled={submitReviewMutation.isPending}
+                    >
+                      <Check className="size-3.5" />
+                      <span>Lolos Sub-Tahap</span>
+                    </Button>
+                  </>
                 )}
 
                 {userRole === "PROJECT_MANAGER" && !isPmVerified && (
@@ -365,8 +354,8 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
           </div>
         </Card>
 
-        {/* 1. FASE DRAFT: DUAL-APPROVAL STATUS */}
-        {status === "DRAFT" && (
+        {/* 1. FASE TODO DISUSUN: DUAL-APPROVAL STATUS */}
+        {status === "TODO" && releaseState !== "RELEASED" && (
           <Card size="md" className="space-y-3">
             <div className="flex items-center justify-between">
               <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
@@ -380,9 +369,9 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
               <div className="p-3 rounded-lg border border-border bg-muted/30 flex items-center justify-between">
                 <div>
                   <span className="text-[11px] font-semibold text-muted-foreground">Technical Lead (TL)</span>
-                  <p className="text-xs font-bold text-foreground">Fauzan</p>
+                  <p className="text-xs font-bold text-foreground">{tlApproval?.approverName || "Menunggu TL"}</p>
                 </div>
-                <Badge variant={tlApproval?.status === "APPROVED" ? "APPROVED" : "PENDING"}>
+                <Badge variant={tlApproval?.status === "APPROVED" ? "APPROVED" : tlApproval?.status || "PENDING"}>
                   {tlApproval?.status || "PENDING"}
                 </Badge>
               </div>
@@ -390,9 +379,9 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
               <div className="p-3 rounded-lg border border-border bg-muted/30 flex items-center justify-between">
                 <div>
                   <span className="text-[11px] font-semibold text-muted-foreground">Project Manager (PM)</span>
-                  <p className="text-xs font-bold text-foreground">Tubagus M. Wildan</p>
+                  <p className="text-xs font-bold text-foreground">{pmApproval?.approverName || "Menunggu PM"}</p>
                 </div>
-                <Badge variant={pmApproval?.status === "APPROVED" ? "APPROVED" : "PENDING"}>
+                <Badge variant={pmApproval?.status === "APPROVED" ? "APPROVED" : pmApproval?.status || "PENDING"}>
                   {pmApproval?.status || "PENDING"}
                 </Badge>
               </div>
@@ -407,37 +396,37 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
           </Card>
         )}
 
-        {/* 2. FASE RELEASED: ASSIGNEE SELECTION */}
-        {status === "RELEASED" && (
+        {/* 2. FASE TODO SIAP (RELEASED): ASSIGNEE SELECTION */}
+        {status === "TODO" && releaseState === "RELEASED" && (
           <Card size="md" surface="subtle" className="space-y-3">
             <h4 className="text-xs font-bold text-foreground flex items-center gap-1.5">
               <UserCheck className="size-4 text-primary" />
-              Tentukan Pengembang Pelaksana (PIC)
+              Tentukan Pelaksana (PIC)
             </h4>
-            <p className="text-xs text-muted-foreground">Tugas telah dirilis resmi. Sebelum pengerjaan dimulai, tentukan pengembang yang bertanggung jawab.</p>
+            <p className="text-xs text-muted-foreground">Tugas telah lolos Dual-Approval (fase Siap). Sebelum dikerjakan, tentukan pelaksana yang bertanggung jawab.</p>
 
             <div className="space-y-1.5 pt-1">
-              <Label>Pilih Pengembang (Developer)</Label>
-              <Select value={selectedAssigneeId} onChange={(e) => setSelectedAssigneeId(e.target.value)} disabled={userRole === "DEVELOPER"}>
+              <Label>Pilih Pelaksana (PIC)</Label>
+              <Select value={selectedAssigneeId} onChange={(e) => setSelectedAssigneeId(e.target.value)} disabled={isExecutorRole(user?.role)}>
                 {DEMO_DEVELOPERS.map((dev) => (
                   <option key={dev.id} value={dev.id}>
                     {dev.name} ({dev.role})
                   </option>
                 ))}
               </Select>
-              {userRole === "DEVELOPER" && <p className="text-[10px] text-muted-foreground">Sebagai Developer, tugas otomatis ditetapkan ke akun Anda sendiri.</p>}
+              {isExecutorRole(user?.role) && <p className="text-[10px] text-muted-foreground">Sebagai Pelaksana, tugas otomatis ditetapkan ke akun Anda sendiri.</p>}
             </div>
           </Card>
         )}
 
-        {/* 3. FASE DEVELOPMENT: REWORK ALERT & PROGRESS */}
-        {status === "DEVELOPMENT" && (
+        {/* 3. FASE IN_PROGRESS: REWORK ALERT & PROGRESS */}
+        {status === "IN_PROGRESS" && (
           <div className="space-y-3">
             {isRework && (
               <Alert variant="warning" className="space-y-2">
                 <div className="flex items-center gap-2 font-bold text-xs">
                   <AlertTriangle className="size-4 text-warning" />
-                  <span>Perhatian: Tugas dalam Status Rework (Revisi Pengujian)</span>
+                  <span>Perhatian: Tugas dalam Status Rework (Revisi Peninjauan)</span>
                 </div>
                 {reviewLogs.find((l) => l.result === "REJECTED")?.notes && (
                   <Card size="md" padding="xs" surface="warningOutline">
@@ -454,40 +443,23 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
                 <p className="font-semibold text-foreground">Pelaksana Aktif (PIC)</p>
                 <p className="text-muted-foreground mt-0.5">{task.assigneeName || "Belum Ditugaskan"}</p>
               </div>
-              <Badge variant="DEVELOPMENT">SEDANG DIKERJAKAN</Badge>
+              <Badge variant="IN_PROGRESS">DIKERJAKAN</Badge>
             </Card>
           </div>
         )}
 
-        {/* 4. FASE CODE REVIEW: REVIEW FORM */}
-        {status === "CODE_REVIEW" && (
-          <Card size="md" className="space-y-3">
-            <h4 className="text-xs font-bold text-foreground">Form Penilaian Code Review (TL & PM)</h4>
-            <div className="space-y-1.5">
-              <Label size="sm">Catatan / Temuan Peer Review</Label>
-              <Textarea
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Tuliskan temuan arsitektur atau catatan persetujuan..."
-                rows={3}
-              />
-            </div>
-          </Card>
-        )}
-
-        {/* 5. FASE TESTING: QA TESTING & TWO-GATE DOD */}
-        {status === "TESTING" && (
+        {/* 4. FASE IN_REVIEW: REVIEW LOG & TWO-GATE DOD */}
+        {status === "IN_REVIEW" && (
           <div className="space-y-3">
-            {/* QA Testing Section */}
             <Card size="md" className="space-y-3">
               <h4 className="text-xs font-bold text-foreground flex items-center gap-1.5">
                 <ShieldCheck className="size-4 text-primary" />
-                Pengujian QA Tester
+                Catatan Peninjauan &amp; Pemeriksaan ({task.taskType})
               </h4>
               <Textarea
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="Catatan hasil pengujian fungsional dan regression test..."
+                placeholder="Catatan hasil tinjauan atau temuan revisi..."
                 rows={2}
               />
             </Card>

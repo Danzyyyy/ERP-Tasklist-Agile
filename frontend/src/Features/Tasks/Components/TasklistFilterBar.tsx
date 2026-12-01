@@ -6,6 +6,7 @@ import { Card } from "@/Components/Elements/Card";
 import { Select } from "@/Components/Elements/Select";
 import { Input } from "@/Components/Elements/Input";
 import type { Module } from "@/Types/task";
+import { TASK_STATUS_OPTIONS } from "@/Constants/CommonConstant";
 
 export interface TasklistFilterBarProps {
   modules: Module[];
@@ -50,15 +51,13 @@ export const TasklistFilterBar = memo<TasklistFilterBarProps>(({ modules, filter
         </div>
 
         {/* Semua Status Dropdown */}
-        <div className="w-36">
+        <div className="w-44">
           <Select sizeVariant="sm" value={filters.status || "ALL"} onChange={(e) => onFilterChange("status", e.target.value)}>
-            <option value="ALL">Semua Status</option>
-            <option value="DRAFT">DRAFT</option>
-            <option value="RELEASED">RELEASED</option>
-            <option value="DEVELOPMENT">IN PROGRESS</option>
-            <option value="CODE_REVIEW">CODE REVIEW</option>
-            <option value="TESTING">TESTING</option>
-            <option value="DONE">DONE</option>
+            {TASK_STATUS_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
           </Select>
         </div>
 

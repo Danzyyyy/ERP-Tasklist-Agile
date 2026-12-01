@@ -11,12 +11,18 @@ export const COMPLEXITY_OPTIONS = [
   { value: "HIGH", label: "High Complexity (Bobot Tinggi)" },
 ] as const;
 
+export const TASK_TYPE_OPTIONS = [
+  { value: "DEVELOPMENT", label: "Development (Pengembangan Perangkat Lunak)" },
+  { value: "OPERATIONAL", label: "Operational (Operasional & Deployment)" },
+  { value: "ADMINISTRATIVE", label: "Administrative (Administrasi & Dokumentasi)" },
+  { value: "OTHER", label: "Other (Lainnya)" },
+] as const;
+
 export const TASK_STATUS_OPTIONS = [
   { value: "ALL", label: "Semua Status" },
-  { value: "DRAFT", label: "Draft (Menunggu Dual-Approval)" },
-  { value: "RELEASED", label: "Released (Siap Dikerjakan)" },
-  { value: "DEVELOPMENT", label: "In Development" },
-  { value: "CODE_REVIEW", label: "Code Review" },
-  { value: "TESTING", label: "QA Testing" },
-  { value: "DONE", label: "Done (Disahkan)" },
+  { value: "TODO", label: "Belum Dikerjakan (TODO)" },
+  { value: "IN_PROGRESS", label: "Dikerjakan (IN_PROGRESS)" },
+  { value: "IN_REVIEW", label: "Ditinjau (IN_REVIEW)" },
+  { value: "DONE", label: "Selesai (DONE)" },
+  { value: "CANCELLED", label: "Dibatalkan (CANCELLED)" },
 ] as const;

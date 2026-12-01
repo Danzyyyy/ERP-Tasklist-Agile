@@ -1,7 +1,7 @@
 // src/Features/Dashboard/Hooks/useDashboardMetrics.ts
 import { useMemo } from "react";
 import type { Task, ComplexityWeight, TaskStatus } from "@/Types/task";
-import { isTaskRework } from "@/Utils/taskUtils";
+import { getReleaseState, isTaskRework } from "@/Utils/taskUtils";
 
 export interface TeamMemberWorkload {
   id: string;
@@ -23,8 +23,11 @@ export interface PriorityTaskItem extends Task {
 }
 
 export function useDashboardMetrics(tasks: Task[], progressPercentage = 0) {
-  // 1. Active Tasks
-  const activeTasks = useMemo(() => tasks.filter((t) => t.status !== "DONE"), [tasks]);
+  // 1. Active Tasks (exclude DONE and CANCELLED)
+  const activeTasks = useMemo(
+    () => tasks.filter((t) => t.status !== "DONE" && t.status !== "CANCELLED"),
+    [tasks],
+  );
   const activeTasksCount = activeTasks.length;
 
   // 2. Priority Tasks (Overdue > Complexity > Status priority > Earliest deadline)
@@ -49,15 +52,10 @@ export function useDashboardMetrics(tasks: Task[], progressPercentage = 0) {
         if (bWeight !== aWeight) return bWeight - aWeight;
 
         // 3. Status priority
-        const statusScore: Record<string, number> = {
-          IN_PROGRESS: 5,
-          DEVELOPMENT: 5,
-          IN_REVIEW: 4,
-          CODE_REVIEW: 4,
-          TESTING: 3,
+        const statusScore: Record<TaskStatus, number> = {
+          IN_PROGRESS: 4,
+          IN_REVIEW: 3,
           TODO: 2,
-          RELEASED: 2,
-          DRAFT: 1,
           DONE: 0,
           CANCELLED: 0,
         };
@@ -78,14 +76,9 @@ export function useDashboardMetrics(tasks: Task[], progressPercentage = 0) {
       });
   }, [activeTasks, tasks]);
 
-  // 3. Stage counts
+  // 3. Stage counts (4 Kanban statuses + CANCELLED)
   const stageStats = useMemo(() => {
     const counts: Record<TaskStatus, number> = {
-      DRAFT: 0,
-      RELEASED: 0,
-      DEVELOPMENT: 0,
-      CODE_REVIEW: 0,
-      TESTING: 0,
       TODO: 0,
       IN_PROGRESS: 0,
       IN_REVIEW: 0,
@@ -178,32 +171,22 @@ export function useDashboardMetrics(tasks: Task[], progressPercentage = 0) {
       });
     });
 
-    const testingTasks = tasks.filter((t) => t.status === "TESTING" || t.status === "IN_REVIEW");
-    testingTasks.slice(0, 2).forEach((t) => {
+    const reviewTasks = tasks.filter((t) => t.status === "IN_REVIEW");
+    reviewTasks.slice(0, 2).forEach((t) => {
       list.push({
-        id: `test-${t.id}`,
+        id: `review-${t.id}`,
         title: `${t.title} dalam peninjauan`,
         subtitle: `${t.assigneeName || "Tim"} · Ditinjau`,
-        tone: "warning",
-      });
-    });
-
-    const crTasks = tasks.filter((t) => t.status === "CODE_REVIEW");
-    crTasks.slice(0, 1).forEach((t) => {
-      list.push({
-        id: `cr-${t.id}`,
-        title: `${t.title} diajukan code review`,
-        subtitle: `${t.assigneeName || "Tim"} · Code Review`,
         tone: "purple",
       });
     });
 
-    const devTasks = tasks.filter((t) => t.status === "DEVELOPMENT" || t.status === "IN_PROGRESS");
+    const devTasks = tasks.filter((t) => t.status === "IN_PROGRESS");
     devTasks.slice(0, 1).forEach((t) => {
       list.push({
         id: `dev-${t.id}`,
         title: `${t.title} sedang dikerjakan`,
-        subtitle: `${t.assigneeName || "Pelaksana"} · In Progress`,
+        subtitle: `${t.assigneeName || "Pelaksana"} · Dikerjakan`,
         tone: "primary",
       });
     });
@@ -221,8 +204,15 @@ export function useDashboardMetrics(tasks: Task[], progressPercentage = 0) {
 
   // 9. KPI Stats
   const kpiStats = useMemo(() => {
-    const sprintActiveCount = tasks.filter((t) => t.status !== "DONE" && t.status !== "DRAFT").length;
-    const draftCount = tasks.filter((t) => t.status === "DRAFT").length;
+    const sprintActiveCount = tasks.filter(
+      (t) =>
+        t.status === "IN_PROGRESS" ||
+        t.status === "IN_REVIEW" ||
+        (t.status === "TODO" && getReleaseState(t) === "RELEASED"),
+    ).length;
+    const draftCount = tasks.filter(
+      (t) => t.status === "TODO" && getReleaseState(t) !== "RELEASED",
+    ).length;
     const reworkCount = tasks.filter((t) => isTaskRework(t)).length;
     return {
       sprintActiveCount,

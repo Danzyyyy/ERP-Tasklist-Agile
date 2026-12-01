@@ -19,7 +19,7 @@ import { Plus, RefreshCw } from "lucide-react";
 export const KanbanPage: React.FC = () => {
   useDocumentTitle(
     "Agile Board",
-    "Papan tugas interaktif 5 tahap eksekusi sprint (Released, Development, Code Review, Testing, Done) dengan otomasi alur rework bug.",
+    "Papan tugas interaktif 4 tahap eksekusi sprint (Belum Dikerjakan, Dikerjakan, Ditinjau, Selesai) dengan otomasi alur rework.",
   );
 
   const {
@@ -65,7 +65,7 @@ export const KanbanPage: React.FC = () => {
             Papan Tugas Sprint (Agile Kanban Board)
           </h2>
           <p className="text-xs text-muted-foreground mt-1">
-            Alur kerja 5 tahap (Released &rarr; Development &rarr; Code Review &rarr; Testing &rarr; Done) dengan pemantauan status revisi.
+            Alur kerja 4 tahap (Belum Dikerjakan &rarr; Dikerjakan &rarr; Ditinjau &rarr; Selesai) dengan kontrol fase Dual-Approval dan rework.
           </p>
         </div>
 
@@ -100,13 +100,13 @@ export const KanbanPage: React.FC = () => {
         totalActiveCount={filteredTasks.length}
       />
 
-      {/* 5 Kanban Columns (Stretches evenly on wide screens, horizontally scrollable on mobile/narrow viewports) */}
+      {/* 4 Kanban Columns (Stretches evenly on wide screens, horizontally scrollable on mobile/narrow viewports) */}
       <div className="flex gap-4 items-start overflow-x-auto pb-3 w-full scroll-smooth">
         {KANBAN_COLUMNS.map((col) => (
-          <div key={col.id} className="flex-1 min-w-[272px] lg:min-w-[240px]">
+          <div key={col.id} className="flex-1 min-w-[272px] lg:min-w-[260px]">
             <KanbanColumn
               column={col}
-              tasks={columnTasksMap[col.id]}
+              tasks={columnTasksMap[col.id] || []}
               userRole={userRole}
               draggedFromStatus={draggedTask?.status ?? null}
               onSelectTask={setSelectedTask}
@@ -127,22 +127,35 @@ export const KanbanPage: React.FC = () => {
         <Card size="md" className="lg:col-span-8 space-y-3">
           <h4 className="text-xs font-bold text-foreground">Status Pelaksana & Beban Kerja (PIC)</h4>
           <div className="flex flex-wrap items-center gap-4 text-xs">
-            {[
-              { code: "TW", label: "Tubagus Wildan · PM" },
-              { code: "FZ", label: "Fauzan · TL" },
-              { code: "AR", label: "Ariel · FE (24h)" },
-              { code: "FJ", label: "Muhamad Fajri · BE (72h)" },
-              { code: "VD", label: "Valdric · QA" },
-            ].map((member) => (
-              <div key={member.code} className="flex items-center gap-2">
-                <Avatar size="xs" borderless>
-                  <AvatarFallback appearance="solid" tone={getAvatarTone(member.code)}>
-                    {member.code}
-                  </AvatarFallback>
-                </Avatar>
-                <span className="font-semibold text-foreground">{member.label}</span>
-              </div>
-            ))}
+            {(() => {
+              const picHours = new Map<string, { name: string; hours: number; tasks: number }>();
+              filteredTasks.forEach((t) => {
+                if (!t.assigneeName) return;
+                const existing = picHours.get(t.assigneeName) ?? { name: t.assigneeName, hours: 0, tasks: 0 };
+                existing.hours += Number(t.estimatedManHours) || 0;
+                existing.tasks += 1;
+                picHours.set(t.assigneeName, existing);
+              });
+              const entries = Array.from(picHours.values());
+              if (entries.length === 0) {
+                return <span className="text-muted-foreground">Belum ada PIC yang ditugaskan pada tugas aktif.</span>;
+              }
+              return entries.map((member) => {
+                const initials = member.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+                return (
+                  <div key={member.name} className="flex items-center gap-2">
+                    <Avatar size="xs" borderless>
+                      <AvatarFallback appearance="solid" tone={getAvatarTone(initials)}>
+                        {initials}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="font-semibold text-foreground">
+                      {member.name} · {member.tasks} tugas ({member.hours}h)
+                    </span>
+                  </div>
+                );
+              });
+            })()}
           </div>
         </Card>
 

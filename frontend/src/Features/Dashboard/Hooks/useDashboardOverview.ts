@@ -19,12 +19,11 @@ export function useDashboardOverview() {
 
   const stageCounts = useMemo(
     () => ({
-      DRAFT: tasks.filter((t) => t.status === "DRAFT").length,
-      RELEASED: tasks.filter((t) => t.status === "RELEASED").length,
-      DEVELOPMENT: tasks.filter((t) => t.status === "DEVELOPMENT").length,
-      CODE_REVIEW: tasks.filter((t) => t.status === "CODE_REVIEW").length,
-      TESTING: tasks.filter((t) => t.status === "TESTING").length,
+      TODO: tasks.filter((t) => t.status === "TODO").length,
+      IN_PROGRESS: tasks.filter((t) => t.status === "IN_PROGRESS").length,
+      IN_REVIEW: tasks.filter((t) => t.status === "IN_REVIEW").length,
       DONE: tasks.filter((t) => t.status === "DONE").length,
+      CANCELLED: tasks.filter((t) => t.status === "CANCELLED").length,
     }),
     [tasks],
   );

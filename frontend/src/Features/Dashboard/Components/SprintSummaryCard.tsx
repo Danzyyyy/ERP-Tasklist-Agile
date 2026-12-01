@@ -86,18 +86,15 @@ export const SprintSummaryCard = memo<SprintSummaryCardProps>(
         <div className="grid grid-cols-2 gap-3 text-xs">
           <div>
             <span className="text-base font-extrabold text-status-dev-text font-mono mr-1.5">
-              {String(stageStats.DEVELOPMENT).padStart(2, "0")}
+              {String(stageStats.IN_PROGRESS).padStart(2, "0")}
             </span>
-            <span className="text-muted-foreground font-medium">In progress</span>
+            <span className="text-muted-foreground font-medium">Dikerjakan</span>
           </div>
           <div>
             <span className="text-base font-extrabold text-warning-subtle-foreground font-mono mr-1.5">
-              {String(stageStats.CODE_REVIEW + stageStats.TESTING + stageStats.DRAFT).padStart(
-                2,
-                "0",
-              )}
+              {String(stageStats.IN_REVIEW + stageStats.TODO).padStart(2, "0")}
             </span>
-            <span className="text-muted-foreground font-medium">Review & Gate</span>
+            <span className="text-muted-foreground font-medium">Ditinjau &amp; TODO</span>
           </div>
         </div>
       </Card>

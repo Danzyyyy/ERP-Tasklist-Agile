@@ -21,11 +21,10 @@ export const ReviewTaskCard = memo<ReviewTaskCardProps>(
   ({ task, onOpenReview, onOpenSignOff, onOpenDetail }) => {
     const { role } = useAuth();
     const hasRework = isTaskRework(task);
-    const reviewStage = task.status === "TESTING" ? "TESTING" : "CODE_REVIEW";
+    const reviewStage = task.taskType && task.taskType !== "DEVELOPMENT" ? "RESULT_REVIEW" : "CODE_REVIEW";
     const canSubmitReview =
-      (task.status === "CODE_REVIEW" || task.status === "TESTING") &&
-      canRoleSubmitReview(role, reviewStage);
-    const canSignOff = task.status === "TESTING" && canApproveReleaseRole(role);
+      task.status === "IN_REVIEW" && canRoleSubmitReview(role, reviewStage, task);
+    const canSignOff = task.status === "IN_REVIEW" && canApproveReleaseRole(role);
 
     return (
       <Card

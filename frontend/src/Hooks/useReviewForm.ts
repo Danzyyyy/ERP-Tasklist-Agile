@@ -21,7 +21,7 @@ export function useReviewForm(
   const { role, user } = useAuth();
 
   const defaultReviewType: ReviewType =
-    initialReviewType ?? (task?.status === "TESTING" ? "TESTING" : "CODE_REVIEW");
+    initialReviewType ?? (task?.taskType && task.taskType !== "DEVELOPMENT" ? "RESULT_REVIEW" : "CODE_REVIEW");
   const defaultResult: ReviewResult = initialResult ?? "PASSED";
 
   const form = useForm<SubmitReviewInput, unknown, SubmitReviewOutput>({
@@ -37,7 +37,7 @@ export function useReviewForm(
     if (task) {
       form.reset({
         review_type:
-          initialReviewType ?? (task.status === "TESTING" ? "TESTING" : "CODE_REVIEW"),
+          initialReviewType ?? (task.taskType && task.taskType !== "DEVELOPMENT" ? "RESULT_REVIEW" : "CODE_REVIEW"),
         result: initialResult ?? "PASSED",
         notes: "",
       });

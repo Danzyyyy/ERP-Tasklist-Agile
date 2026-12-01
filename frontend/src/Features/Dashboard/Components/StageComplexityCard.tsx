@@ -21,7 +21,7 @@ export const StageComplexityCard = memo<StageComplexityCardProps>(
           <div>
             <h3 className="text-sm font-bold text-foreground">Distribusi Status & Kompleksitas</h3>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Rekapitulasi riil status tugas dan alokasi man-hour berdasarkan kompleksitas
+              Rekapitulasi 4 status Kanban ditambah tugas dibatalkan dan alokasi man-hour berdasarkan kompleksitas
             </p>
           </div>
           <Button type="button" variant="link" onClick={onOpenBoard} className="gap-1">
@@ -30,44 +30,42 @@ export const StageComplexityCard = memo<StageComplexityCardProps>(
           </Button>
         </div>
 
-        {/* 6 Stage Status Pills with Semantic Tokens */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2 pt-1">
+        {/* 4 Kanban Stages + Cancelled */}
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1">
           <div className="p-2.5 rounded-xl border border-border bg-muted/50 text-center">
-            <span className="text-xs font-mono font-bold text-muted-foreground">DRAFT</span>
-            <p className="text-lg font-black text-foreground mt-0.5">{stageStats.DRAFT}</p>
-            <span className="text-[10px] text-muted-foreground">Dual Approval</span>
-          </div>
-
-          <div className="p-2.5 rounded-xl border border-success-subtle-border bg-success-subtle/50 text-center">
-            <span className="text-xs font-mono font-bold text-success-subtle-foreground">
-              RELEASED
-            </span>
-            <p className="text-lg font-black text-foreground mt-0.5">{stageStats.RELEASED}</p>
-            <span className="text-[10px] text-muted-foreground">Siap Diambil</span>
+            <span className="text-[11px] font-mono font-bold text-muted-foreground">TODO</span>
+            <p className="text-lg font-black text-foreground mt-0.5">{stageStats.TODO}</p>
+            <span className="text-[10px] text-muted-foreground">Belum Dikerjakan</span>
           </div>
 
           <div className="p-2.5 rounded-xl border border-primary-subtle-border bg-status-dev-bg text-center">
-            <span className="text-xs font-mono font-bold text-status-dev-text">DEV</span>
-            <p className="text-lg font-black text-foreground mt-0.5">{stageStats.DEVELOPMENT}</p>
-            <span className="text-[10px] text-muted-foreground">In Progress</span>
+            <span className="text-[11px] font-mono font-bold text-status-dev-text">
+              IN_PROGRESS
+            </span>
+            <p className="text-lg font-black text-foreground mt-0.5">{stageStats.IN_PROGRESS}</p>
+            <span className="text-[10px] text-muted-foreground">Dikerjakan</span>
           </div>
 
           <div className="p-2.5 rounded-xl border border-purple-subtle-border bg-status-review-bg text-center">
-            <span className="text-xs font-mono font-bold text-status-review-text">REVIEW</span>
-            <p className="text-lg font-black text-foreground mt-0.5">{stageStats.CODE_REVIEW}</p>
-            <span className="text-[10px] text-muted-foreground">Review TL/PM</span>
-          </div>
-
-          <div className="p-2.5 rounded-xl border border-cyan-subtle-border bg-status-testing-bg text-center">
-            <span className="text-xs font-mono font-bold text-status-testing-text">TESTING</span>
-            <p className="text-lg font-black text-foreground mt-0.5">{stageStats.TESTING}</p>
-            <span className="text-[10px] text-muted-foreground">Uji QA & DoD</span>
+            <span className="text-[11px] font-mono font-bold text-status-review-text">
+              IN_REVIEW
+            </span>
+            <p className="text-lg font-black text-foreground mt-0.5">{stageStats.IN_REVIEW}</p>
+            <span className="text-[10px] text-muted-foreground">Ditinjau</span>
           </div>
 
           <div className="p-2.5 rounded-xl border border-success-subtle-border bg-status-done-bg text-center">
-            <span className="text-xs font-mono font-bold text-status-done-text">DONE</span>
+            <span className="text-[11px] font-mono font-bold text-status-done-text">DONE</span>
             <p className="text-lg font-black text-foreground mt-0.5">{stageStats.DONE}</p>
-            <span className="text-[10px] text-muted-foreground">Disahkan</span>
+            <span className="text-[10px] text-muted-foreground">Selesai</span>
+          </div>
+
+          <div className="p-2.5 rounded-xl border border-destructive-subtle-border bg-destructive-subtle/40 text-center">
+            <span className="text-[11px] font-mono font-bold text-destructive-subtle-foreground">
+              CANCELLED
+            </span>
+            <p className="text-lg font-black text-foreground mt-0.5">{stageStats.CANCELLED}</p>
+            <span className="text-[10px] text-muted-foreground">Dibatalkan</span>
           </div>
         </div>
 
@@ -131,8 +129,8 @@ export const StageComplexityCardSkeleton: React.FC = () => {
         <Skeleton className="h-4 w-48" />
         <Skeleton className="h-4 w-20" />
       </div>
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
-        {Array.from({ length: 6 }).map((_, i) => (
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        {Array.from({ length: 5 }).map((_, i) => (
           <Skeleton key={i} className="h-16 rounded-xl" />
         ))}
       </div>

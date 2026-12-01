@@ -12,6 +12,8 @@ import {
   canRoleDragKanbanCard,
   canRolePerformKanbanTransition,
   canTransitionKanbanStatus,
+  getExpectedReviewStages,
+  getReleaseState,
   getTransitionRejectionReason,
 } from "@/Utils/taskUtils";
 import type { ReviewResult, ReviewType, Task, TaskStatus } from "@/Types/task";
@@ -37,6 +39,7 @@ export function useKanbanBoard() {
   const { filters, setFilter } = useFilterParams<{
     module_id: string;
     assignee_id: string;
+    complexity: string;
     search: string;
   }>();
 
@@ -52,11 +55,10 @@ export function useKanbanBoard() {
 
   const canCreateTask = canCreateTaskRole(role);
 
-  // Filter tasks for board
+  // Filter tasks for 4-column board (exclude CANCELLED tasks)
   const filteredTasks = useMemo(() => {
     return tasks.filter((t) => {
-      // Hide DRAFT from Kanban board (must be RELEASED first)
-      if (t.status === "DRAFT") return false;
+      if (t.status === "CANCELLED") return false;
 
       if (filters.module_id && filters.module_id !== "ALL" && t.moduleId !== filters.module_id) {
         return false;
@@ -65,6 +67,13 @@ export function useKanbanBoard() {
         filters.assignee_id &&
         filters.assignee_id !== "ALL" &&
         t.assigneeId !== filters.assignee_id
+      ) {
+        return false;
+      }
+      if (
+        filters.complexity &&
+        filters.complexity !== "ALL" &&
+        t.complexityWeight !== filters.complexity
       ) {
         return false;
       }
@@ -81,7 +90,7 @@ export function useKanbanBoard() {
   }, [tasks, filters]);
 
   const handleDragStartTask = (task: Task) => {
-    if (!canRoleDragKanbanCard(role, task.status)) return;
+    if (!canRoleDragKanbanCard(role, task.status, task)) return;
     setDraggedTask(task);
   };
 
@@ -98,65 +107,52 @@ export function useKanbanBoard() {
   };
 
   const openAssignModal = (task: Task) => {
-    if (task.status === "DONE") {
-      toast.error("Tugas yang telah berstatus DONE tidak dapat diubah pelaksananya (PIC).");
+    if (task.status === "DONE" || task.status === "CANCELLED") {
+      toast.error("Tugas yang telah berstatus DONE/CANCELLED tidak dapat diubah pelaksananya (PIC).");
       return;
     }
-    if (task.status === "DRAFT") {
-      toast.error("Tugas berstatus DRAFT belum dapat ditugaskan ke pengembang sebelum disetujui rilis.");
+    if (task.status === "TODO" && getReleaseState(task) !== "RELEASED") {
+      toast.error("Tugas masih pada fase Disusun (belum lolos Dual-Approval rilis TL & PM).");
       return;
     }
     if (role === "TESTER") {
-      toast.error("Akses ditolak. Peran Tester tidak berwenang menugaskan pengembang pada tugas.");
+      toast.error("Akses ditolak. Peran Tester tidak berwenang menugaskan pelaksana pada tugas.");
       return;
     }
     setAssigneeModalState({ task, mode: "ASSIGN_ONLY" });
   };
 
-  // Handle stage transitions with strict Finite State Machine + RBAC guard
+  // Handle stage transitions with strict 4-status Finite State Machine + RBAC guard
   const handleTransition = (task: Task, targetStatus: TaskStatus) => {
     if (task.status === targetStatus) return;
 
     if (
       !canTransitionKanbanStatus(task.status, targetStatus) ||
-      !canRolePerformKanbanTransition(role, task.status, targetStatus)
+      !canRolePerformKanbanTransition(role, task.status, targetStatus, task)
     ) {
-      toast.error(getTransitionRejectionReason(task.status, targetStatus, role));
+      toast.error(getTransitionRejectionReason(task.status, targetStatus, role, task));
       return;
     }
 
-    // REQ-03: Code Review -> Testing MUST go through ReviewModal (PASSED) for audit trail
-    if (task.status === "CODE_REVIEW" && targetStatus === "TESTING") {
-      openReviewModal(task, "CODE_REVIEW", "PASSED");
+    // Backward move from IN_REVIEW -> IN_PROGRESS MUST trigger Rework ReviewModal (REJECTED)
+    if (task.status === "IN_REVIEW" && targetStatus === "IN_PROGRESS") {
+      const stages = getExpectedReviewStages(task.taskType);
+      openReviewModal(task, stages[0], "REJECTED");
       return;
     }
 
-    // REQ-03: Backward move from Code Review or Testing -> Development MUST trigger Rework ReviewModal (REJECTED)
-    if (
-      (task.status === "CODE_REVIEW" || task.status === "TESTING") &&
-      targetStatus === "DEVELOPMENT"
-    ) {
-      openReviewModal(
-        task,
-        task.status === "TESTING" ? "TESTING" : "CODE_REVIEW",
-        "REJECTED",
-      );
-      return;
-    }
-
-    // REQ-04: Moving RELEASED -> DEVELOPMENT requires an assignee
-    if (targetStatus === "DEVELOPMENT" && !task.assigneeId) {
+    // Moving TODO (Released) -> IN_PROGRESS requires an assignee
+    if (targetStatus === "IN_PROGRESS" && !task.assigneeId) {
       setAssigneeModalState({ task, mode: "TRANSITION" });
       return;
     }
 
-    // REQ-05: Two-Gate DoD: Moving TESTING -> DONE requires PM verify + TL signoff modal
+    // Two-Gate DoD: Moving IN_REVIEW -> DONE requires PM verify (3 checklist) + TL signoff modal
     if (targetStatus === "DONE") {
       setSignOffTask(task);
       return;
     }
 
-    // Remaining valid direct transition (e.g., RELEASED with assignee -> DEVELOPMENT, DEVELOPMENT -> CODE_REVIEW)
     updateStatus({
       taskId: task.id,
       status: targetStatus,
@@ -178,7 +174,7 @@ export function useKanbanBoard() {
     } else {
       updateStatus({
         taskId: task.id,
-        status: "DEVELOPMENT",
+        status: "IN_PROGRESS",
         assigneeId,
         assigneeName,
       });
@@ -194,13 +190,12 @@ export function useKanbanBoard() {
     handleTransition(task, targetStatus);
   };
 
-  // Group tasks by column status
+  // Group tasks by 4 column statuses
   const columnTasksMap = useMemo(() => {
     const map: Record<string, Task[]> = {
-      RELEASED: [],
-      DEVELOPMENT: [],
-      CODE_REVIEW: [],
-      TESTING: [],
+      TODO: [],
+      IN_PROGRESS: [],
+      IN_REVIEW: [],
       DONE: [],
     };
     filteredTasks.forEach((t) => {
@@ -219,7 +214,7 @@ export function useKanbanBoard() {
     let overdueCount = 0;
 
     filteredTasks.forEach((t) => {
-      if (t.status === "DEVELOPMENT" || t.status === "CODE_REVIEW") {
+      if (t.status === "IN_PROGRESS" || t.status === "IN_REVIEW") {
         inProgressCount++;
       } else if (t.status === "DONE") {
         doneCount++;
@@ -250,7 +245,6 @@ export function useKanbanBoard() {
     isUpdatingStatus,
     canCreateTask,
     refetch,
-    // Drag & Transitions
     draggedTask,
     handleDragStartTask,
     handleDragEndTask,
@@ -259,7 +253,6 @@ export function useKanbanBoard() {
     handleAssigneeConfirm,
     openAssignModal,
     openReviewModal,
-    // Modals
     selectedTask,
     setSelectedTask,
     isTaskModalOpen,

@@ -5,7 +5,7 @@ import { Badge } from "@/Components/Elements/Badge";
 import { Button } from "@/Components/Elements/Button";
 import { Card } from "@/Components/Elements/Card";
 import { Skeleton } from "@/Components/Elements/Skeleton";
-import { getInitials, getAvatarTone } from "@/Utils/taskUtils";
+import { getInitials, getAvatarTone, getReleaseState, getTaskStatusLabel, isTaskRework } from "@/Utils/taskUtils";
 import { cn } from "@/Utils/cn";
 import type { PriorityTaskItem } from "../Hooks/useDashboardMetrics";
 
@@ -37,18 +37,13 @@ export const PriorityTasksCard = memo<PriorityTasksCardProps>(({ tasks, activeCo
           const initials = getInitials(picName);
           const isOverdue = t.isOverdue;
 
+          const releaseState = getReleaseState(t);
           const stageText =
-            t.status === "DRAFT"
-              ? "Menunggu approval"
-              : t.status === "DEVELOPMENT"
-                ? "In progress"
-                : t.status === "CODE_REVIEW"
-                  ? "Code review"
-                  : t.status === "TESTING"
-                    ? "QA Testing"
-                    : t.status === "DONE"
-                      ? "Selesai (Done)"
-                      : "Siap dikerjakan →";
+            t.status === "TODO"
+              ? releaseState === "RELEASED"
+                ? "Siap dikerjakan →"
+                : "Disusun (Approval)"
+              : getTaskStatusLabel(t.status, isTaskRework(t));
 
           return (
             <Card
@@ -94,12 +89,11 @@ export const PriorityTasksCard = memo<PriorityTasksCardProps>(({ tasks, activeCo
                 <span
                   className={cn(
                     "text-xs font-medium",
-                    t.status === "DRAFT" && "text-warning-subtle-foreground",
-                    t.status === "DEVELOPMENT" && "text-status-dev-text",
-                    t.status === "CODE_REVIEW" && "text-status-review-text",
-                    t.status === "TESTING" && "text-status-testing-text",
+                    t.status === "TODO" && "text-warning-subtle-foreground",
+                    t.status === "IN_PROGRESS" && "text-status-dev-text",
+                    t.status === "IN_REVIEW" && "text-status-review-text",
                     t.status === "DONE" && "text-status-done-text",
-                    !["DRAFT", "DEVELOPMENT", "CODE_REVIEW", "TESTING", "DONE"].includes(t.status) && "text-muted-foreground",
+                    t.status === "CANCELLED" && "text-destructive",
                   )}
                 >
                   {stageText}
