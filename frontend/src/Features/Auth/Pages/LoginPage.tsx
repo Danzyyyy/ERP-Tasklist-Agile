@@ -1,67 +1,74 @@
 // src/Features/Auth/Pages/LoginPage.tsx
 import React from "react";
 import { useLoginForm } from "../Hooks/useLoginForm";
-import RoleSelector from "../Components/RoleSelector";
+import { ApiErrorBanner } from "@/Components/Shared/ApiErrorBanner";
 import { Button } from "@/Components/Elements/Button";
 import { Checkbox } from "@/Components/Elements/Checkbox";
 import { Input } from "@/Components/Elements/Input";
 import { Label } from "@/Components/Elements/Label";
-import { Separator } from "@/Components/Elements/Separator";
 import { useDocumentTitle } from "@/Hooks/useDocumentTitle";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Lock, ShieldCheck } from "lucide-react";
 
 export const LoginPage: React.FC = () => {
   useDocumentTitle(
     "Masuk Sistem",
-    "Halaman autentikasi akun multi-peran Anaheim ERP PT. Anaheim Nimbus Universal.",
+    "Halaman autentikasi akun F-1 Anaheim ERP PT. Anaheim Nimbus Universal.",
   );
 
   const {
-    demoTokens,
-    selectedToken,
-    selectToken,
-    identifier,
-    handleIdentifierChange,
+    username,
+    setUsername,
     password,
     setPassword,
     showPassword,
     toggleShowPassword,
     rememberSession,
     setRememberSession,
+    isSubmitting,
+    loginError,
     handleLogin,
   } = useLoginForm();
 
   return (
     <div className="w-full space-y-5">
-      {/* Eyebrow, Heading & Subtitle (FigCraft 07 · Sign In) */}
+      {/* Eyebrow, Heading & Subtitle */}
       <div>
         <span className="text-[10.5px] font-bold uppercase tracking-wider text-primary block">
-          AKSES WORKSPACE
+          AKSES WORKSPACE · F-1 IDENTITY
         </span>
         <h2 className="text-2xl sm:text-[28px] font-extrabold text-foreground tracking-tight leading-tight mt-1">
           Masuk ke Anaheim ERP
         </h2>
         <p className="text-xs sm:text-[13px] text-muted-foreground mt-1.5 leading-relaxed">
-          Masuk dengan akun perusahaan Anda atau pilih akun demo untuk pratinjau peran.
+          Masuk menggunakan kredensial akun perusahaan Anda yang terdaftar di F-1 Identity Service.
         </p>
       </div>
 
+      {Boolean(loginError) && (
+        <ApiErrorBanner error={loginError} title="Autentikasi Gagal" compact />
+      )}
+
       {/* Sign In Form */}
-      <form onSubmit={handleLogin} className="space-y-3.5">
+      <form onSubmit={handleLogin} className="space-y-4">
         <div>
-          <Label htmlFor="login-identifier">Email atau Username</Label>
+          <Label htmlFor="login-identifier" required>
+            Username atau Email
+          </Label>
           <Input
             id="login-identifier"
             type="text"
             autoComplete="username"
-            placeholder="pm@anaheim.id"
-            value={identifier}
-            onChange={(e) => handleIdentifierChange(e.target.value)}
+            placeholder="contoh: amaliyah.tl"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            disabled={isSubmitting}
           />
         </div>
 
         <div>
-          <Label htmlFor="login-password">Password</Label>
+          <Label htmlFor="login-password" required>
+            Password
+          </Label>
           <Input
             id="login-password"
             type={showPassword ? "text" : "password"}
@@ -69,6 +76,7 @@ export const LoginPage: React.FC = () => {
             placeholder="••••••••••••"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            disabled={isSubmitting}
             rightElement={
               <Button
                 type="button"
@@ -88,30 +96,23 @@ export const LoginPage: React.FC = () => {
           <span className="text-xs text-muted-foreground">Ingat sesi perangkat ini</span>
         </label>
 
-        <Button type="submit" variant="primary" size="lg" className="w-full">
-          Masuk ke Workspace
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          className="w-full"
+          loading={isSubmitting}
+        >
+          <Lock className="size-4" />
+          <span>Masuk ke Workspace</span>
         </Button>
       </form>
 
-      {/* Divider */}
-      <div className="flex items-center gap-3">
-        <Separator className="flex-1 w-auto" />
-        <span className="text-[11px] text-muted-foreground shrink-0">
-          atau coba dengan akun demo
-        </span>
-        <Separator className="flex-1 w-auto" />
-      </div>
-
-      {/* Interactive Demo Accounts Card */}
-      <div className="space-y-2">
-        <RoleSelector
-          demoTokens={demoTokens}
-          selectedToken={selectedToken}
-          onSelectToken={selectToken}
-        />
-        <p className="text-[11px] text-muted-foreground">
-          Pilih salah satu akun demo di atas untuk langsung mencoba hak akses sesuai peran di
-          workspace.
+      <div className="rounded-lg border border-border bg-muted/30 p-3 flex items-start gap-2.5 text-[11.5px] text-muted-foreground">
+        <ShieldCheck className="size-4 text-primary shrink-0 mt-0.5" />
+        <p className="leading-relaxed">
+          Token akses JWT HS256 diverifikasi oleh backend E-4. Jika layanan F-1 sedang tidak aktif,
+          sistem menolak autentikasi secara aman (<span className="font-mono">503</span>).
         </p>
       </div>
     </div>

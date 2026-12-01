@@ -19,10 +19,24 @@ export interface User {
   avatar?: string;
 }
 
-export interface DemoToken {
-  role: UserRole;
-  name: string;
-  email: string;
-  token: string;
-  description: string;
+export interface LoginRequest {
+  username: string;
+  password: string;
+}
+
+export interface LoginAccountSummary {
+  accountId: string;
+  name?: string;
+  username?: string;
+  email?: string;
+  roleCode?: string;
+}
+
+export interface LoginResponseData {
+  accessToken: string;
+  tokenType: string;
+  expiresIn: number;
+  account?: LoginAccountSummary;
+  accountId?: string;
+  roleCode?: string;
 }

@@ -4,7 +4,6 @@ import type { UserRole } from "@/Types/auth";
 export const AUTH_QUERY_KEYS = {
   all: ["auth"] as const,
   me: () => [...AUTH_QUERY_KEYS.all, "me"] as const,
-  demoTokens: () => [...AUTH_QUERY_KEYS.all, "demoTokens"] as const,
 };
 
 export interface RoleDetailMeta {

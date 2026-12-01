@@ -1,2 +1,2 @@
 // src/Features/Auth/Types/AuthType.ts
-export type { UserRole, User, DemoToken } from "@/Types/auth";
+export type { UserRole, User, LoginRequest, LoginResponseData } from "@/Types/auth";
