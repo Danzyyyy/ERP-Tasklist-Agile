@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { addDays, format } from "date-fns";
+import { addDays, format, subDays } from "date-fns";
 import TaskService from "@/Services/TaskService";
 import { TASK_QUERY_KEYS } from "@/Constants/TaskConstant";
 import { PROGRESS_QUERY_KEYS } from "@/Constants/ProgressConstant";
@@ -16,6 +16,7 @@ import {
 import { getErrorMessage } from "@/Utils/errorHandler";
 import type { ApiValidationError } from "@/Types/api";
 import useGetModuleList from "@/Hooks/useGetModuleList";
+import useGetEmployees from "@/Hooks/useGetEmployees";
 
 interface UseCreateTaskOptions {
   defaultModuleId?: string;
@@ -30,16 +31,16 @@ export function useCreateTask({
 }: UseCreateTaskOptions = {}) {
   const queryClient = useQueryClient();
   const { data: modules = [] } = useGetModuleList();
+  const {
+    data: employees = [],
+    isLoading: isLoadingEmployees,
+    error: employeesError,
+    refetch: refetchEmployees,
+  } = useGetEmployees();
 
-  const defaultDeadline = useMemo(
-    () => format(addDays(new Date(), 3), "yyyy-MM-dd"),
-    [],
-  );
+  const defaultDeadline = useMemo(() => format(addDays(new Date(), 3), "yyyy-MM-dd"), []);
 
-  const initialTaskCode = useMemo(
-    () => `TSK-${Math.floor(10 + Math.random() * 90)}`,
-    [],
-  );
+  const initialTaskCode = useMemo(() => `TSK-${Math.floor(100 + Math.random() * 900)}`, []);
 
   const form = useForm<CreateTaskInput, unknown, CreateTaskOutput>({
     resolver: zodResolver(CreateTaskSchema),
@@ -49,6 +50,7 @@ export function useCreateTask({
       task_code: initialTaskCode,
       title: "",
       description: "",
+      task_type: "DEVELOPMENT",
       complexity_weight: "MEDIUM",
       estimated_man_hours: 8.0,
       target_deadline: defaultDeadline,
@@ -60,10 +62,15 @@ export function useCreateTask({
     () => modules.find((m) => m.id === selectedModuleId),
     [modules, selectedModuleId],
   );
-  const availableFeatures = useMemo(
-    () => selectedModule?.features || [],
-    [selectedModule],
-  );
+  const availableFeatures = useMemo(() => selectedModule?.features || [], [selectedModule]);
+
+  // Maximum allowed due date is H-1 (1 calendar day before selected module's targetDeadline)
+  const maxAllowedDeadline = useMemo(() => {
+    if (!selectedModule?.targetDeadline) return null;
+    const refDate = new Date(selectedModule.targetDeadline);
+    if (Number.isNaN(refDate.getTime())) return null;
+    return format(subDays(refDate, 1), "yyyy-MM-dd");
+  }, [selectedModule]);
 
   useEffect(() => {
     if (modules.length > 0 && !selectedModuleId) {
@@ -74,18 +81,9 @@ export function useCreateTask({
 
   const mutation = useMutation({
     mutationFn: async (payload: CreateTaskOutput) => {
-      // Ensure target_deadline has proper ISO-8601 string
       let isoDeadline: string;
-      try {
-        const d = new Date(payload.target_deadline);
-        if (isNaN(d.getTime())) {
-          isoDeadline = new Date().toISOString();
-        } else {
-          isoDeadline = d.toISOString();
-        }
-      } catch {
-        isoDeadline = new Date().toISOString();
-      }
+      const d = new Date(payload.target_deadline);
+      isoDeadline = Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
 
       const response = await TaskService.create({
         ...payload,
@@ -100,16 +98,18 @@ export function useCreateTask({
     },
     onSuccess: async (response) => {
       toast.success(
-        response.message || "Tugas berhasil dibuat dengan status DRAFT dan menunggu Dual-Approval!",
+        response.message ||
+          "Tugas berhasil dibuat dengan status TODO (fase Disusun) dan menunggu Dual-Approval!",
       );
       await queryClient.invalidateQueries({ queryKey: TASK_QUERY_KEYS.all });
       await queryClient.invalidateQueries({ queryKey: PROGRESS_QUERY_KEYS.all });
       form.reset({
-        module_id: defaultModuleId,
+        module_id: defaultModuleId || modules[0]?.id || "",
         feature_id: defaultFeatureId || null,
-        task_code: `TSK-${Math.floor(10 + Math.random() * 90)}`,
+        task_code: `TSK-${Math.floor(100 + Math.random() * 900)}`,
         title: "",
         description: "",
+        task_type: "DEVELOPMENT",
         complexity_weight: "MEDIUM",
         estimated_man_hours: 8.0,
         target_deadline: defaultDeadline,
@@ -122,7 +122,7 @@ export function useCreateTask({
           form.setError(field as keyof CreateTaskInput, { type: "server", message });
         });
         const firstErrMsg = Object.values(error.validationErrors)[0];
-        toast.error(`Validasi server: ${firstErrMsg}`);
+        toast.error(firstErrMsg || error.message);
         return;
       }
       toast.error(getErrorMessage(error, "Gagal membuat tugas"));
@@ -131,25 +131,35 @@ export function useCreateTask({
 
   const onSubmit = form.handleSubmit(
     async (values) => {
+      // Client-side H-1 check against module targetDeadline (1 calendar day before deliverable target)
+      if (maxAllowedDeadline && values.target_deadline > maxAllowedDeadline) {
+        const refDay = selectedModule?.targetDeadline?.split("T")[0] || "";
+        const msg = `Batas waktu tugas wajib paling lambat H-1 (${maxAllowedDeadline}), yaitu 1 hari kalender sebelum target modul (${refDay}).`;
+        form.setError("target_deadline", { type: "manual", message: msg });
+        toast.error(msg);
+        return;
+      }
+
       await mutation.mutateAsync(values as CreateTaskOutput);
     },
     (validationErrors) => {
-      console.error("Form validation errors:", validationErrors);
       const firstErr = Object.values(validationErrors)[0];
       if (firstErr?.message) {
-        toast.error(`Validasi form: ${firstErr.message}`);
+        toast.error(firstErr.message);
       }
     },
   );
 
   const incrementManHours = () => {
-    const current = Number(form.getValues("estimated_man_hours")) || 8;
-    form.setValue("estimated_man_hours", Number((current + 1).toFixed(2)), { shouldValidate: true });
+    const current = Number(form.getValues("estimated_man_hours")) || 0;
+    form.setValue("estimated_man_hours", Number((current + 0.5).toFixed(2)), {
+      shouldValidate: true,
+    });
   };
 
   const decrementManHours = () => {
-    const current = Number(form.getValues("estimated_man_hours")) || 8;
-    const next = Math.max(0.25, Number((current - 1).toFixed(2)));
+    const current = Number(form.getValues("estimated_man_hours")) || 0;
+    const next = Math.max(0, Number((current - 0.5).toFixed(2)));
     form.setValue("estimated_man_hours", next, { shouldValidate: true });
   };
 
@@ -168,7 +178,12 @@ export function useCreateTask({
     reset: form.reset,
     modules,
     selectedModule,
+    maxAllowedDeadline,
     availableFeatures,
+    employees,
+    isLoadingEmployees,
+    employeesError,
+    refetchEmployees,
   };
 }
 

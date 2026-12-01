@@ -17,9 +17,9 @@ import { useUpdateTaskStatus } from "@/Hooks/useUpdateTaskStatus";
 import { useSubmitReview } from "@/Hooks/useSubmitReview";
 import { usePmVerify } from "@/Hooks/usePmVerify";
 import { useTlSignoff } from "@/Hooks/useTlSignoff";
-import { DEMO_DEVELOPERS } from "@/Features/Kanban/Constants/KanbanConstant";
+import useGetEmployees from "@/Hooks/useGetEmployees";
 import { getReleaseState, getTaskReviewLogs, isExecutorRole, isTaskRework } from "@/Utils/taskUtils";
-import { Check, CheckCircle2, AlertTriangle, RotateCcw, ShieldCheck, UserCheck, ArrowRight, Lock } from "lucide-react";
+import { Check, CheckCircle2, AlertTriangle, RotateCcw, ShieldCheck, UserCheck, ArrowRight, Lock, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
 export interface TaskDetailModalProps {
@@ -36,8 +36,15 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
   const userRole = user?.role || "PROJECT_MANAGER";
   const userId = user?.id;
 
+  const {
+    data: f2Employees = [],
+    isLoading: isLoadingEmployees,
+    error: employeesError,
+    refetch: refetchEmployees,
+  } = useGetEmployees();
+
   const [notes, setNotes] = useState("");
-  const [selectedAssigneeId, setSelectedAssigneeId] = useState<string>(task?.assigneeId || DEMO_DEVELOPERS[0].id);
+  const [selectedAssigneeId, setSelectedAssigneeId] = useState<string>(task?.assigneeId || "");
 
   // Mutations
   const submitApprovalMutation = useSubmitApproval(task?.id, () => {
@@ -133,24 +140,29 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
 
   // Handlers for TODO (RELEASED) -> IN_PROGRESS
   const handleStartDevelopment = async () => {
-    const dev = DEMO_DEVELOPERS.find((d) => d.id === selectedAssigneeId) || DEMO_DEVELOPERS[0];
-    if (isExecutorRole(user?.role) && userId && dev.id !== userId) {
-      toast.error("Pelaksana hanya boleh menugaskan dirinya sendiri.");
+    const isExec = isExecutorRole(user?.role);
+    const chosenId = isExec && userId ? userId : selectedAssigneeId || f2Employees[0]?.employeeId;
+    const emp = f2Employees.find((e) => e.employeeId === chosenId);
+    const chosenName =
+      emp?.name || (isExec && user?.name ? user.name : undefined);
+
+    if (!chosenId || !chosenName) {
+      toast.error("Pilih pelaksana dari daftar pegawai Modul SDM F-2 terlebih dahulu.");
       return;
     }
 
     try {
       await assignTaskMutation.mutateAsync({
         taskId: task.id,
-        assigneeId: dev.id,
-        assigneeName: dev.name,
+        assigneeId: chosenId,
+        assigneeName: chosenName,
       });
 
       await updateStatusMutation.mutateAsync({
         taskId: task.id,
         status: "IN_PROGRESS",
-        assigneeId: dev.id,
-        assigneeName: dev.name,
+        assigneeId: chosenId,
+        assigneeName: chosenName,
       });
     } catch {
       // error handled by mutations
@@ -406,14 +418,33 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
             <p className="text-xs text-muted-foreground">Tugas telah lolos Dual-Approval (fase Siap). Sebelum dikerjakan, tentukan pelaksana yang bertanggung jawab.</p>
 
             <div className="space-y-1.5 pt-1">
-              <Label>Pilih Pelaksana (PIC)</Label>
-              <Select value={selectedAssigneeId} onChange={(e) => setSelectedAssigneeId(e.target.value)} disabled={isExecutorRole(user?.role)}>
-                {DEMO_DEVELOPERS.map((dev) => (
-                  <option key={dev.id} value={dev.id}>
-                    {dev.name} ({dev.role})
+              <Label>Pilih Pelaksana (PIC dari Modul SDM F-2)</Label>
+              {employeesError ? (
+                <Alert variant="destructive" size="sm">
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span>Gagal memuat daftar pegawai F-2 (503 UPSTREAM_UNAVAILABLE).</span>
+                    <Button type="button" size="xs" variant="outline" onClick={() => refetchEmployees()}>
+                      <RefreshCw className="size-3 mr-1" />
+                      Coba Lagi
+                    </Button>
+                  </div>
+                </Alert>
+              ) : (
+                <Select
+                  value={selectedAssigneeId}
+                  onChange={(e) => setSelectedAssigneeId(e.target.value)}
+                  disabled={isExecutorRole(user?.role) || isLoadingEmployees}
+                >
+                  <option value="">
+                    {isLoadingEmployees ? "Memuat daftar pegawai F-2..." : "Pilih pegawai pelaksana"}
                   </option>
-                ))}
-              </Select>
+                  {f2Employees.map((emp) => (
+                    <option key={emp.employeeId} value={emp.employeeId}>
+                      {emp.name}{emp.position ? ` (${emp.position})` : ""}
+                    </option>
+                  ))}
+                </Select>
+              )}
               {isExecutorRole(user?.role) && <p className="text-[10px] text-muted-foreground">Sebagai Pelaksana, tugas otomatis ditetapkan ke akun Anda sendiri.</p>}
             </div>
           </Card>
