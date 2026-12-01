@@ -30,8 +30,9 @@ export function useReviewsOverview() {
 
       // Saring berdasarkan proyek aktif
       const projectTasks = rawTasks.filter((t) => {
-        if (t.module?.project_id) {
-          return t.module.project_id === activeProjectId;
+        const projId = t.projectId || t.module?.projectId;
+        if (projId) {
+          return projId === activeProjectId;
         }
         return activeProjectId === DEFAULT_PROJECT_ID;
       });

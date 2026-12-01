@@ -52,7 +52,7 @@ export const SignOffModal = memo<SignOffModalProps>(({ task, isOpen, onClose }) 
       description={
         <div className="wrap-break-word leading-relaxed">
           Otorisasi penyelesaian tugas{" "}
-          <strong className="font-mono text-foreground">{displayTask.task_code}</strong>: "
+          <strong className="font-mono text-foreground">{displayTask.taskCode}</strong>: "
           {displayTask.title}".
         </div>
       }
@@ -123,8 +123,8 @@ export const SignOffModal = memo<SignOffModalProps>(({ task, isOpen, onClose }) 
               <CheckCircle2 className="size-4 text-success" />
               <span>
                 Verifikasi kelayakan berhasil divalidasi oleh{" "}
-                {displayTask.pm_verified_by || "Project Manager"}
-                {displayTask.pm_verified_at ? ` (${displayTask.pm_verified_at.split("T")[0]})` : ""}. Gerbang 2 kini aktif!
+                {displayTask.pmVerifiedBy || "Project Manager"}
+                {displayTask.pmVerifiedAt ? ` (${displayTask.pmVerifiedAt.split("T")[0]})` : ""}. Gerbang 2 kini aktif!
               </span>
             </div>
           )}
@@ -190,8 +190,8 @@ export const SignOffModal = memo<SignOffModalProps>(({ task, isOpen, onClose }) 
               <CheckCircle2 className="size-4 text-success" />
               <span>
                 Tugas resmi disahkan berstatus DONE oleh{" "}
-                {displayTask.tl_signed_by || "Technical Lead"}
-                {displayTask.tl_signed_at ? ` (${displayTask.tl_signed_at.split("T")[0]})` : ""}! Progres deliverable telah
+                {displayTask.tlSignedBy || "Technical Lead"}
+                {displayTask.tlSignedAt ? ` (${displayTask.tlSignedAt.split("T")[0]})` : ""}! Progres deliverable telah
                 diperbarui otomatis.
               </span>
             </div>

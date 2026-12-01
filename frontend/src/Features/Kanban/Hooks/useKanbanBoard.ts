@@ -58,13 +58,13 @@ export function useKanbanBoard() {
       // Hide DRAFT from Kanban board (must be RELEASED first)
       if (t.status === "DRAFT") return false;
 
-      if (filters.module_id && filters.module_id !== "ALL" && t.module_id !== filters.module_id) {
+      if (filters.module_id && filters.module_id !== "ALL" && t.moduleId !== filters.module_id) {
         return false;
       }
       if (
         filters.assignee_id &&
         filters.assignee_id !== "ALL" &&
-        t.assignee_id !== filters.assignee_id
+        t.assigneeId !== filters.assignee_id
       ) {
         return false;
       }
@@ -72,8 +72,8 @@ export function useKanbanBoard() {
         const query = filters.search.toLowerCase();
         return (
           t.title.toLowerCase().includes(query) ||
-          t.task_code.toLowerCase().includes(query) ||
-          (t.assignee_name && t.assignee_name.toLowerCase().includes(query))
+          t.taskCode.toLowerCase().includes(query) ||
+          (t.assigneeName && t.assigneeName.toLowerCase().includes(query))
         );
       }
       return true;
@@ -145,7 +145,7 @@ export function useKanbanBoard() {
     }
 
     // REQ-04: Moving RELEASED -> DEVELOPMENT requires an assignee
-    if (targetStatus === "DEVELOPMENT" && !task.assignee_id) {
+    if (targetStatus === "DEVELOPMENT" && !task.assigneeId) {
       setAssigneeModalState({ task, mode: "TRANSITION" });
       return;
     }
@@ -160,8 +160,8 @@ export function useKanbanBoard() {
     updateStatus({
       taskId: task.id,
       status: targetStatus,
-      assigneeId: task.assignee_id,
-      assigneeName: task.assignee_name,
+      assigneeId: task.assigneeId,
+      assigneeName: task.assigneeName,
     });
   };
 
@@ -224,7 +224,7 @@ export function useKanbanBoard() {
       } else if (t.status === "DONE") {
         doneCount++;
       }
-      if (t.target_deadline && t.status !== "DONE" && new Date(t.target_deadline).getTime() < now) {
+      if (t.targetDeadline && t.status !== "DONE" && new Date(t.targetDeadline).getTime() < now) {
         overdueCount++;
       }
     });

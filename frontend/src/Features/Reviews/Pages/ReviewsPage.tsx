@@ -70,8 +70,8 @@ export const ReviewsPage: React.FC = () => {
     refetch();
   });
 
-  const isPmVerified = Boolean(currentTask?.is_pm_verified);
-  const isTlSigned = Boolean(currentTask?.is_tl_signed);
+  const isPmVerified = Boolean(currentTask?.isPmVerified);
+  const isTlSigned = Boolean(currentTask?.isTlSigned);
 
   // Role permissions
   const canPmVerify = userRole === "PROJECT_MANAGER";
@@ -210,8 +210,8 @@ export const ReviewsPage: React.FC = () => {
             {relevantTasks.map((t) => {
               const isSelected = currentTask?.id === t.id;
               const picName = getTaskAssigneeName(t);
-              const modCode = t.module?.code || "MOD";
-              const taskCode = t.task_code || "#TSK";
+              const modCode = t.module?.code || t.moduleCode || "MOD";
+              const taskCode = t.taskCode || "#TSK";
 
               return (
                 <Card
@@ -226,7 +226,7 @@ export const ReviewsPage: React.FC = () => {
                     <span>
                       {taskCode} · {modCode}
                     </span>
-                    <span className="font-sans font-bold">{t.estimated_man_hours} Jam</span>
+                    <span className="font-sans font-bold">{t.estimatedManHours} Jam</span>
                   </div>
                   <h4 className="text-sm font-bold text-foreground line-clamp-1">{t.title}</h4>
                   <p className="text-xs text-muted-foreground">{picName}</p>
@@ -234,7 +234,7 @@ export const ReviewsPage: React.FC = () => {
                     <Badge variant={t.status} size="sm" mono>
                       {t.status.replace("_", " ")}
                     </Badge>
-                    {t.is_pm_verified && (
+                    {t.isPmVerified && (
                       <span className="text-[10px] text-success font-bold flex items-center gap-1">
                         <Check className="size-3" /> PM Verified
                       </span>
@@ -269,7 +269,7 @@ export const ReviewsPage: React.FC = () => {
             <div className="space-y-1 pb-4 border-b border-border">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-mono text-xs text-muted-foreground">
-                  {currentTask.task_code || "#TSK"} / {currentTask.module?.code || "MOD"}
+                  {currentTask.taskCode || "#TSK"} / {currentTask.module?.code || currentTask.moduleCode || "MOD"}
                 </span>
                 <div className="flex items-center gap-2">
                   <Badge variant="primary" size="sm" shape="rounded" mono>
@@ -281,7 +281,7 @@ export const ReviewsPage: React.FC = () => {
               <h3 className="text-xl font-bold text-foreground">{currentTask.title}</h3>
               <p className="text-xs text-muted-foreground">
                 PIC: {getTaskAssigneeName(currentTask)} ·{" "}
-                {currentTask.estimated_man_hours} Jam · Tenggat: {currentTask.target_deadline ? currentTask.target_deadline.split("T")[0] : "-"}
+                {currentTask.estimatedManHours} Jam · Tenggat: {currentTask.targetDeadline ? currentTask.targetDeadline.split("T")[0] : "-"}
               </p>
             </div>
 
@@ -367,8 +367,8 @@ export const ReviewsPage: React.FC = () => {
                       <UserCheck className="size-3 text-success" />
                       Gerbang 1: Verifikasi Kelayakan PM
                     </span>
-                    <p className="font-bold text-foreground">{currentTask.pm_verified_by || "Project Manager"}</p>
-                    <p className="text-[10px] font-mono text-muted-foreground">{currentTask.pm_verified_at ? currentTask.pm_verified_at.split("T")[0] : "Terverifikasi"}</p>
+                    <p className="font-bold text-foreground">{currentTask.pmVerifiedBy || "Project Manager"}</p>
+                    <p className="text-[10px] font-mono text-muted-foreground">{currentTask.pmVerifiedAt ? currentTask.pmVerifiedAt.split("T")[0] : "Terverifikasi"}</p>
                   </Card>
 
                   <Card size="md" padding="sm" surface="successOutline" className="space-y-1">
@@ -376,8 +376,8 @@ export const ReviewsPage: React.FC = () => {
                       <CheckCircle2 className="size-3 text-success" />
                       Gerbang 2: Otorisasi Akhir TL
                     </span>
-                    <p className="font-bold text-foreground">{currentTask.tl_signed_by || "Technical Lead"}</p>
-                    <p className="text-[10px] font-mono text-muted-foreground">{currentTask.tl_signed_at ? currentTask.tl_signed_at.split("T")[0] : "Disahkan"}</p>
+                    <p className="font-bold text-foreground">{currentTask.tlSignedBy || "Technical Lead"}</p>
+                    <p className="text-[10px] font-mono text-muted-foreground">{currentTask.tlSignedAt ? currentTask.tlSignedAt.split("T")[0] : "Disahkan"}</p>
                   </Card>
                 </div>
               </Alert>
@@ -492,7 +492,7 @@ export const ReviewsPage: React.FC = () => {
 
                     <p className="text-xs text-muted-foreground">
                       {isPmVerified
-                        ? `Diverifikasi oleh: ${currentTask.pm_verified_by || "Project Manager"} (${currentTask.pm_verified_at ? currentTask.pm_verified_at.split("T")[0] : "Lengkap"}).`
+                        ? `Diverifikasi oleh: ${currentTask.pmVerifiedBy || "Project Manager"} (${currentTask.pmVerifiedAt ? currentTask.pmVerifiedAt.split("T")[0] : "Lengkap"}).`
                         : "Project Manager memvalidasi kelayakan penyelesaian tugas sebelum pintu pengesahan Technical Lead terbuka."}
                     </p>
 
@@ -543,7 +543,7 @@ export const ReviewsPage: React.FC = () => {
 
                     <p className="text-xs text-muted-foreground">
                       {isTlSigned
-                        ? `Disahkan oleh: ${currentTask.tl_signed_by || "Technical Lead"}. Tugas resmi berstatus DONE.`
+                        ? `Disahkan oleh: ${currentTask.tlSignedBy || "Technical Lead"}. Tugas resmi berstatus DONE.`
                         : isPmVerified
                           ? "Gerbang 1 telah diverifikasi PM. Technical Lead dapat melakukan otorisasi penutupan tiket."
                           : "Gerbang 2 terkunci. Memerlukan verifikasi kelayakan PM (Gerbang 1) terlebih dahulu."}

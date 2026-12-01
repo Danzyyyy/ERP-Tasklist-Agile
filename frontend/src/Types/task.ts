@@ -2,110 +2,207 @@
 
 export type ComplexityWeight = "LOW" | "MEDIUM" | "HIGH";
 
-export type TaskStatus = "DRAFT" | "RELEASED" | "DEVELOPMENT" | "CODE_REVIEW" | "TESTING" | "DONE";
+export type TaskType = "DEVELOPMENT" | "OPERATIONAL" | "ADMINISTRATIVE" | "OTHER";
+
+// Keep existing statuses until F-03 while ensuring TaskStatus supports all values cleanly
+export type TaskStatus =
+  | "DRAFT"
+  | "RELEASED"
+  | "DEVELOPMENT"
+  | "CODE_REVIEW"
+  | "TESTING"
+  | "TODO"
+  | "IN_PROGRESS"
+  | "IN_REVIEW"
+  | "DONE"
+  | "CANCELLED";
+
+export type ReleaseState = "DRAFT" | "RELEASED" | "REJECTED";
 
 export type ApprovalStatus = "PENDING" | "APPROVED" | "REJECTED";
 
-export type ReviewType = "CODE_REVIEW" | "TESTING";
+export type ReviewType =
+  | "CODE_REVIEW"
+  | "QA_TESTING"
+  | "TESTING"
+  | "RESULT_REVIEW"
+  | "ACCEPTANCE_REVIEW";
 
 export type ReviewResult = "PASSED" | "REJECTED";
 
+export type DependencyType = "HARD_BLOCK" | "WARNING";
+
+export type PmChecklistItemKey =
+  | "DELIVERABLE_MATCHES_SCOPE"
+  | "REVIEW_AND_TEST_PASSED"
+  | "DOCUMENTATION_AND_HANDOVER_READY";
+
 export interface TaskApproval {
   id: string;
-  task_id: string;
+  taskId: string;
   role: "TECHNICAL_LEAD" | "PROJECT_MANAGER";
   status: ApprovalStatus;
-  approver_id?: string | null;
-  approver_name?: string | null;
+  approverId?: string | null;
+  approverName?: string | null;
   notes?: string | null;
-  actioned_at?: string | null;
-  approved_at?: string | null;
-  created_at?: string;
-  updated_at?: string;
+  actionedAt?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
 }
 
 export interface TaskReviewLog {
   id: string;
-  task_id: string;
-  review_type: ReviewType;
+  taskId: string;
+  reviewType: ReviewType;
   result: ReviewResult;
-  reviewer_id?: string | null;
-  reviewer_name?: string | null;
+  reviewerId?: string | null;
+  reviewerName?: string | null;
   notes?: string | null;
-  reviewed_at?: string;
-  created_at: string;
+  reviewedAt?: string | null;
+  createdAt: string;
+}
+
+export interface TaskPmChecklist {
+  id: string;
+  taskId: string;
+  itemKey: PmChecklistItemKey | string;
+  label: string;
+  isChecked: boolean;
+  checkedBy?: string | null;
+  checkedAt?: string | null;
+  notes?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface PrerequisiteTaskSummary {
+  id: string;
+  taskCode: string;
+  title: string;
+  status: TaskStatus;
+}
+
+export interface TaskDependencyItem {
+  id: string;
+  taskId: string;
+  prerequisiteTaskId: string;
+  dependencyType: DependencyType;
+  prerequisiteTask?: PrerequisiteTaskSummary | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface TaskChangeLog {
+  id: string;
+  taskId: string;
+  actionType: "ROLLOVER" | "RETURN_TO_BACKLOG" | "ACTIVE_CHANGE" | "CANCELLED" | string;
+  momReferenceId?: string | null;
+  reason?: string | null;
+  oldValues?: Record<string, unknown> | null;
+  newValues?: Record<string, unknown> | null;
+  changedById?: string | null;
+  changedByName?: string | null;
+  createdAt: string;
 }
 
 export interface Feature {
   id: string;
-  module_id: string;
+  moduleId: string;
   code: string;
   name: string;
   description?: string | null;
   tasks?: Task[];
-  created_at?: string;
-  updated_at?: string;
+  createdAt?: string | null;
+  updatedAt?: string | null;
 }
 
 export interface Module {
   id: string;
-  project_id: string;
+  projectId: string;
   code: string;
   name: string;
-  title?: string;
   description?: string | null;
+  targetDeadline?: string | null;
+  baselineId?: string | null;
+  baselineItemId?: string | null;
+  baselineItemType?: string | null;
   features?: Feature[];
   tasks?: Task[];
-  created_at?: string;
-  updated_at?: string;
+  createdAt?: string | null;
+  updatedAt?: string | null;
 }
 
 export interface Task {
   id: string;
-  module_id: string;
-  feature_id?: string | null;
-  task_code: string;
+  projectId?: string | null;
+  moduleId: string;
+  moduleCode?: string | null;
+  moduleName?: string | null;
+  featureId?: string | null;
+  featureCode?: string | null;
+  featureName?: string | null;
+  weeklyCycleId?: string | null;
+  taskCode: string;
   title: string;
   description?: string | null;
-  complexity_weight: ComplexityWeight;
-  estimated_man_hours: number;
-  actual_man_hours?: number;
-  actual_man_hours_spent?: number;
-  target_deadline: string;
+  taskType: TaskType;
+  complexityWeight: ComplexityWeight;
+  estimatedManHours: number;
+  actualManHours?: number | null;
+  targetDeadline: string;
+  startedAt?: string | null;
+  completedAt?: string | null;
   status: TaskStatus;
-  assignee_id?: string | null;
-  assignee_name?: string | null;
-  pic?: string | { id?: string; name: string } | null;
-  target_date?: string | null;
-  is_pm_verified?: boolean;
-  pm_verified_by?: string | null;
-  pm_verified_at?: string | null;
-  is_tl_signed?: boolean;
-  tl_signed_by?: string | null;
-  tl_signed_at?: string | null;
-  created_by?: string | null;
-  created_at: string;
-  updated_at: string;
+  releaseState: ReleaseState;
+  isRework: boolean;
+  rolloverCount: number;
+  assigneeId?: string | null;
+  assigneeName?: string | null;
+  reviewerId?: string | null;
+  reviewerName?: string | null;
+  testerId?: string | null;
+  testerName?: string | null;
+  isPmVerified: boolean;
+  pmVerifiedBy?: string | null;
+  pmVerifiedAt?: string | null;
+  isTlSigned: boolean;
+  tlSignedBy?: string | null;
+  tlSignedAt?: string | null;
+  createdBy?: string | null;
+  createdAt: string;
+  updatedAt: string;
 
-  // Relations
-  module?: Module;
-  feature?: Feature;
+  // Relations (all normalized to camelCase)
+  module?: Module | null;
+  feature?: Feature | null;
   approvals?: TaskApproval[];
   reviewLogs?: TaskReviewLog[];
-  review_logs?: TaskReviewLog[];
-  dependencies?: Task[] | string[];
-  rework?: boolean;
+  pmChecklists?: TaskPmChecklist[];
+  dependencies?: TaskDependencyItem[];
+  changeLogs?: TaskChangeLog[];
+}
+
+export interface ModuleDeliverableBreakdown {
+  moduleId: string;
+  moduleCode: string;
+  moduleName: string;
+  totalTasks: number;
+  completedTasks: number;
+  cancelledTasks: number;
+  totalEstimatedManHours: number;
+  completedManHours: number;
+  progressPercentage: number;
 }
 
 export interface DeliverableProgress {
+  projectId: string;
   totalTasks: number;
   completedTasks: number;
+  cancelledTasks: number;
   totalEstimatedManHours: number;
   completedManHours: number;
-  actualManHoursSpent: number;
   progressPercentage: number;
-  tasksAtRiskOrOverdue: number;
-  calculatedAt: string;
+  moduleBreakdown: ModuleDeliverableBreakdown[];
 }
 
 export interface TaskQueryParams {
@@ -113,6 +210,14 @@ export interface TaskQueryParams {
   module_id?: string;
   feature_id?: string;
   search?: string;
+}
+
+export interface ProjectTaskQueryParams {
+  status?: string;
+  taskType?: TaskType;
+  moduleId?: string;
+  page?: number;
+  limit?: number;
 }
 
 export interface ModuleQueryParams {
@@ -125,29 +230,28 @@ export interface ApprovalPayload {
 }
 
 export interface TaskApprovalResponse {
-  task_id: string;
-  task_title: string;
-  task_status: string;
+  taskId: string;
+  taskTitle: string;
+  taskStatus: TaskStatus | string;
+  releaseState?: ReleaseState;
   approvals: TaskApproval[];
 }
 
 export interface SubmitReviewPayload {
-  review_type: "CODE_REVIEW" | "TESTING";
-  result: "PASSED" | "REJECTED";
+  review_type: ReviewType;
+  result: ReviewResult;
   notes?: string;
 }
 
 export interface ProjectDeliverableResponse {
   status: string;
-  projectId: string;
+  message?: string;
   data: DeliverableProgress;
 }
 
 export interface ModuleProgressResponse {
   status: string;
-  moduleId: string;
-  moduleName: string;
-  moduleCode: string;
+  message?: string;
   data: DeliverableProgress;
 }
 
@@ -166,7 +270,7 @@ export interface ProjectItem {
   documentsComplete: boolean;
   poReceived: boolean;
   status: string;
-  active: boolean;
+  active?: boolean;
   moduleCount: number;
   taskCount: number;
   source?: string;
@@ -181,11 +285,12 @@ export interface ProjectQueryParams {
 
 export interface ProjectGuardResponse {
   status: string;
+  code?: string | null;
   projectId: string;
   allowed: boolean;
   projectStatus: string;
   message: string;
-  data?: any;
+  data?: unknown;
 }
 
 export interface ExecutionReadiness {
@@ -196,4 +301,20 @@ export interface ExecutionReadiness {
   completedAt?: string | null;
   readyForExecution: boolean;
   source?: string;
+}
+
+export interface BaselineItem {
+  baselineItemId: string;
+  name: string;
+  type: "SCOPE" | "TIMELINE" | string;
+}
+
+export interface PlanningReferences {
+  projectId: string;
+  baselineId: string;
+  baselineVersion: number;
+  approvedAt?: string | null;
+  planId?: string | null;
+  baselineItems: BaselineItem[];
+  targetProgress?: Array<{ date: string; progress: number }>;
 }

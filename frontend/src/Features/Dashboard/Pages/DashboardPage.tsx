@@ -142,7 +142,7 @@ export const DashboardPage: React.FC = () => {
         {/* 4. Tugas Berisiko & Tenggat Kritis */}
         <AtRiskTasksCard
           tasks={atRiskTasks}
-          tasksAtRiskOrOverdueCount={effectiveMetrics.tasksAtRiskOrOverdue}
+          tasksAtRiskOrOverdueCount={atRiskTasks.filter((t) => t.isOverdue || t.daysRemaining <= 2).length}
           onViewTasklist={goToTasks}
         />
 

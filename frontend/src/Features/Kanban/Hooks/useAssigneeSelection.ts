@@ -5,8 +5,8 @@ import { DEMO_DEVELOPERS } from "../Constants/KanbanConstant";
 import type { Task } from "@/Types/task";
 
 function getDefaultAssigneeId(task?: Task | null, userId?: string, userRole?: string | null): string {
-  if (task?.assignee_id && DEMO_DEVELOPERS.some((d) => d.id === task.assignee_id)) {
-    return task.assignee_id;
+  if (task?.assigneeId && DEMO_DEVELOPERS.some((d) => d.id === task.assigneeId)) {
+    return task.assigneeId;
   }
   if (userRole === "DEVELOPER" && userId && DEMO_DEVELOPERS.some((d) => d.id === userId)) {
     return userId;

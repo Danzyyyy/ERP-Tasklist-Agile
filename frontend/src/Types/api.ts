@@ -2,18 +2,19 @@
 
 export interface ApiResponse<T = unknown> {
   success: boolean;
-  status?: string | number;
-  message?: string;
+  status?: "success" | "error" | "warning" | string;
+  code?: string | null;
+  traceId?: string | null;
+  message?: string | null;
   data: T;
+  meta?: Record<string, unknown>;
 }
 
 export interface PaginationMeta {
-  current_page: number;
-  per_page: number;
+  projectId?: string;
   total: number;
-  last_page: number;
-  from?: number;
-  to?: number;
+  page: number;
+  limit: number;
 }
 
 export interface PaginatedResponse<T> {
@@ -26,5 +27,36 @@ export interface ApiValidationError {
   validationErrors?: Record<string, string>;
   allErrors?: string[];
   status: 422;
+  code?: string;
+  traceId?: string;
   isValidationError: true;
+}
+
+export interface DependencyWarningItem {
+  dependencyId: string;
+  prerequisiteTaskId: string;
+  taskCode: string;
+  title: string;
+  status: string;
+  dependencyType: "HARD_BLOCK" | "WARNING";
+}
+
+export interface ApiDependencyConflictError {
+  message: string;
+  status: 409;
+  code: string;
+  requiresConfirmation: boolean;
+  warnings: DependencyWarningItem[];
+  isDependencyConflict: true;
+}
+
+export interface StructuredApiError {
+  message: string;
+  status: number;
+  code?: string;
+  traceId?: string;
+  validationErrors?: Record<string, string>;
+  allErrors?: string[];
+  isUpstreamUnavailable?: boolean;
+  isApiError: true;
 }

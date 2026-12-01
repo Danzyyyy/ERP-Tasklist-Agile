@@ -1,39 +1,37 @@
 // src/Services/DependencyService.ts
 import { apiUtils } from "@/Services/Common/Base";
+import { normalizeDependency } from "@/Services/Common/normalizers";
 import type { ApiResponse } from "@/Types/api";
+import type { DependencyType, TaskDependencyItem } from "@/Types/task";
 
-export type DependencyType = "HARD_BLOCK" | "WARNING";
-
-export interface TaskDependencyItem {
-  id: string;
-  task_id: string;
-  prerequisite_task_id: string;
-  dependency_type: DependencyType;
-  prerequisite_task?: {
-    id: string;
-    task_code: string;
-    title: string;
-    status: string;
-  };
-}
+export type { DependencyType, TaskDependencyItem };
 
 const DependencyService = {
   getAll: async (taskId: string): Promise<ApiResponse<TaskDependencyItem[]>> => {
-    const response = await apiUtils.get<ApiResponse<TaskDependencyItem[]>>(
+    const response = await apiUtils.get<ApiResponse<Record<string, unknown>[]>>(
       `/tasks/${taskId}/dependencies`,
     );
-    return response.data;
+    return {
+      ...response.data,
+      data: Array.isArray(response.data.data) ? response.data.data.map(normalizeDependency) : [],
+    };
   },
 
   create: async (
     taskId: string,
-    payload: { prerequisite_task_id: string; dependency_type: DependencyType },
+    payload: { prerequisiteTaskId: string; dependencyType: DependencyType },
   ): Promise<ApiResponse<TaskDependencyItem>> => {
-    const response = await apiUtils.post<ApiResponse<TaskDependencyItem>>(
+    const response = await apiUtils.post<ApiResponse<Record<string, unknown>>>(
       `/tasks/${taskId}/dependencies`,
-      payload,
+      {
+        prerequisite_task_id: payload.prerequisiteTaskId,
+        dependency_type: payload.dependencyType,
+      },
     );
-    return response.data;
+    return {
+      ...response.data,
+      data: normalizeDependency(response.data.data || {}),
+    };
   },
 
   remove: async (taskId: string, dependencyId: string): Promise<ApiResponse<null>> => {

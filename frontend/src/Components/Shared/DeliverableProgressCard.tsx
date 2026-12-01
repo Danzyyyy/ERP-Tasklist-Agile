@@ -61,18 +61,18 @@ export const DeliverableProgressCard = memo<DeliverableProgressCardProps>(({ met
         </span>
         <span className="flex items-center gap-1 font-mono">
           <Clock className="size-3 text-primary" />
-          Jam Kerja Aktual: <b>{formatManHours(metrics.actualManHoursSpent)}</b>
+          Jam Selesai: <b>{formatManHours(metrics.completedManHours)}</b> / {formatManHours(metrics.totalEstimatedManHours)}
         </span>
         <span className="flex items-center gap-1 font-mono text-right justify-end">
-          {metrics.tasksAtRiskOrOverdue > 0 ? (
-            <span className="text-destructive font-bold flex items-center gap-1">
-              <AlertTriangle className="size-3 text-destructive" />
-              {metrics.tasksAtRiskOrOverdue} Tugas Berisiko / Terlambat
+          {metrics.cancelledTasks > 0 ? (
+            <span className="text-muted-foreground font-medium flex items-center gap-1">
+              <AlertTriangle className="size-3 text-warning" />
+              {metrics.cancelledTasks} Tugas Dibatalkan (Di Luar Denominator)
             </span>
           ) : (
             <span className="text-success font-medium flex items-center gap-1">
               <CheckCircle2 className="size-3" />
-              Sesuai Target Jadwal H-1
+              Semua Modul Aktif Terukur
             </span>
           )}
         </span>

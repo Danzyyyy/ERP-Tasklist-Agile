@@ -36,13 +36,13 @@ export const ReviewTaskCard = memo<ReviewTaskCardProps>(
           <div className="space-y-1.5 flex-1">
             <div className="flex items-center gap-2">
               <Badge variant="primary" size="default" shape="rounded" mono>
-                {task.task_code}
+                {task.taskCode}
               </Badge>
               <Badge variant={task.status} dot>
                 {task.status}
               </Badge>
-              <Badge variant={task.complexity_weight} size="sm">
-                {task.complexity_weight}
+              <Badge variant={task.complexityWeight} size="sm">
+                {task.complexityWeight}
               </Badge>
               {hasRework && <Badge variant="REWORK">REWORK / BUG</Badge>}
             </div>
@@ -52,36 +52,36 @@ export const ReviewTaskCard = memo<ReviewTaskCardProps>(
             <div className="flex items-center gap-4 text-[11px] text-muted-foreground">
               <span className="flex items-center gap-1">
                 <Clock className="size-3 text-muted-foreground" />
-                Estimasi: {formatManHours(task.estimated_man_hours)}
+                Estimasi: {formatManHours(task.estimatedManHours)}
               </span>
               <span className="flex items-center gap-1">
                 <User className="size-3 text-muted-foreground" />
-                PIC: {task.assignee_name || "Belum ada"}
+                PIC: {task.assigneeName || "Belum ada"}
               </span>
-              <span>Tenggat: {formatDate(task.target_deadline)}</span>
+              <span>Tenggat: {formatDate(task.targetDeadline)}</span>
             </div>
 
             {/* DoD indicators */}
             <div className="flex items-center gap-2 pt-1 text-[11px]">
               <span
                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-medium ${
-                  task.is_pm_verified
+                  task.isPmVerified
                     ? "bg-success-subtle text-success-subtle-foreground border border-success-subtle-border"
                     : "bg-muted text-muted-foreground"
                 }`}
               >
                 <CheckCircle2 className="size-3" />
-                PM Verify: {task.is_pm_verified ? "Lolos" : "Belum"}
+                PM Verify: {task.isPmVerified ? "Lolos" : "Belum"}
               </span>
               <span
                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-medium ${
-                  task.is_tl_signed
+                  task.isTlSigned
                     ? "bg-success-subtle text-success-subtle-foreground border border-success-subtle-border"
                     : "bg-muted text-muted-foreground"
                 }`}
               >
                 <ShieldCheck className="size-3" />
-                TL Sign-off: {task.is_tl_signed ? "Lolos (DONE)" : "Belum"}
+                TL Sign-off: {task.isTlSigned ? "Lolos (DONE)" : "Belum"}
               </span>
             </div>
           </div>

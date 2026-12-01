@@ -37,7 +37,7 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
   const userId = user?.id;
 
   const [notes, setNotes] = useState("");
-  const [selectedAssigneeId, setSelectedAssigneeId] = useState<string>(task?.assignee_id || DEMO_DEVELOPERS[0].id);
+  const [selectedAssigneeId, setSelectedAssigneeId] = useState<string>(task?.assigneeId || DEMO_DEVELOPERS[0].id);
 
   // Mutations
   const submitApprovalMutation = useSubmitApproval(task?.id, () => {
@@ -66,8 +66,8 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
   const status = task.status;
   const isRework = isTaskRework(task);
   const reviewLogs = getTaskReviewLogs(task);
-  const isPmVerified = Boolean(task.is_pm_verified);
-  const isTlSigned = Boolean(task.is_tl_signed);
+  const isPmVerified = Boolean(task.isPmVerified);
+  const isTlSigned = Boolean(task.isTlSigned);
 
   // Dual-approval statuses
   const tlApproval = task.approvals?.find((a) => a.role === "TECHNICAL_LEAD");
@@ -334,18 +334,18 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
             <div>
               <div className="flex items-center gap-2 mb-1">
                 <Badge variant="default" size="sm" shape="rounded" mono>
-                  {task.task_code}
+                  {task.taskCode}
                 </Badge>
                 <span className="font-semibold text-xs text-muted-foreground">
-                  {task.module?.name || "Modul Utama"} {task.feature?.name ? `· ${task.feature.name}` : ""}
+                  {task.module?.name || task.moduleName || "Modul Utama"} {task.feature?.name || task.featureName ? `· ${task.feature?.name || task.featureName}` : ""}
                 </span>
               </div>
               <h3 className="text-base font-bold text-foreground">{task.title}</h3>
             </div>
 
             <div className="text-right shrink-0">
-              <span className="font-mono text-xs font-bold text-primary">{Number(task.estimated_man_hours) || 8} Jam Estimasi</span>
-              <p className="text-[10px] text-muted-foreground mt-0.5">Tenggat: {task.target_deadline ? task.target_deadline.split("T")[0] : "-"}</p>
+              <span className="font-mono text-xs font-bold text-primary">{Number(task.estimatedManHours) || 8} Jam Estimasi</span>
+              <p className="text-[10px] text-muted-foreground mt-0.5">Tenggat: {task.targetDeadline ? task.targetDeadline.split("T")[0] : "-"}</p>
             </div>
           </div>
 
@@ -353,11 +353,11 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
 
           {/* Quick Metrics Badges */}
           <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-            <Badge variant={task.complexity_weight || "LOW"} size="sm">
-              Bobot: {task.complexity_weight}
+            <Badge variant={task.complexityWeight || "LOW"} size="sm">
+              Bobot: {task.complexityWeight}
             </Badge>
             <Badge variant="outline" size="sm" shape="rounded" casing="normal">
-              PIC: <b>{task.assignee_name || "Belum Ditugaskan"}</b>
+              PIC: <b>{task.assigneeName || "Belum Ditugaskan"}</b>
             </Badge>
             <Badge variant={task.status} size="sm">
               Status: {task.status}
@@ -452,7 +452,7 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
             <Card size="md" className="flex items-center justify-between">
               <div className="text-xs">
                 <p className="font-semibold text-foreground">Pelaksana Aktif (PIC)</p>
-                <p className="text-muted-foreground mt-0.5">{task.assignee_name || "Ariel (Frontend Dev)"}</p>
+                <p className="text-muted-foreground mt-0.5">{task.assigneeName || "Belum Ditugaskan"}</p>
               </div>
               <Badge variant="DEVELOPMENT">SEDANG DIKERJAKAN</Badge>
             </Card>
@@ -509,7 +509,7 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
                       <span className="text-[10px] font-bold text-warning">PENDING</span>
                     )}
                   </div>
-                  <p className="text-[11px] text-muted-foreground">{isPmVerified ? `Diverifikasi oleh ${task.pm_verified_by || "PM"}` : "Memerlukan konfirmasi fungsional PM"}</p>
+                  <p className="text-[11px] text-muted-foreground">{isPmVerified ? `Diverifikasi oleh ${task.pmVerifiedBy || "PM"}` : "Memerlukan konfirmasi fungsional PM"}</p>
                 </div>
 
                 {/* Gate 2: TL */}
@@ -524,7 +524,7 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
                       <span className="text-[10px] font-bold text-warning">MENUNGGU</span>
                     )}
                   </div>
-                  <p className="text-[11px] text-muted-foreground">{isTlSigned ? `Disahkan oleh ${task.tl_signed_by || "TL"}` : "Otorisasi penutupan akhir"}</p>
+                  <p className="text-[11px] text-muted-foreground">{isTlSigned ? `Disahkan oleh ${task.tlSignedBy || "TL"}` : "Otorisasi penutupan akhir"}</p>
                 </div>
               </div>
             </Card>
@@ -543,15 +543,15 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task, isOpen, onClo
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs pt-2 border-t border-success-subtle-border">
               <Card size="sm" padding="xs">
                 <span className="text-[10px] text-muted-foreground">Verifikasi PM</span>
-                <p className="font-semibold text-foreground truncate">{task.pm_verified_by || "Wildan (PM)"}</p>
+                <p className="font-semibold text-foreground truncate">{task.pmVerifiedBy || "PM"}</p>
               </Card>
               <Card size="sm" padding="xs">
                 <span className="text-[10px] text-muted-foreground">Sign-Off Akhir TL</span>
-                <p className="font-semibold text-foreground truncate">{task.tl_signed_by || "Fauzan (TL)"}</p>
+                <p className="font-semibold text-foreground truncate">{task.tlSignedBy || "TL"}</p>
               </Card>
               <Card size="sm" padding="xs">
-                <span className="text-[10px] text-muted-foreground">Jam Kerja Aktual</span>
-                <p className="font-semibold text-foreground truncate">{task.actual_man_hours || task.estimated_man_hours} Jam Selesai</p>
+                <span className="text-[10px] text-muted-foreground">Estimasi Man-Hour</span>
+                <p className="font-semibold text-foreground truncate">{task.actualManHours || task.estimatedManHours} Jam Selesai</p>
               </Card>
             </div>
           </Alert>

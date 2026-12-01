@@ -69,7 +69,7 @@ export function useTasklist() {
           if (
             searchLower &&
             !t.title.toLowerCase().includes(searchLower) &&
-            !t.task_code.toLowerCase().includes(searchLower)
+            !t.taskCode.toLowerCase().includes(searchLower)
           ) {
             return;
           }
@@ -102,7 +102,7 @@ export function useTasklist() {
               if (
                 searchLower &&
                 !t.title.toLowerCase().includes(searchLower) &&
-                !t.task_code.toLowerCase().includes(searchLower)
+                !t.taskCode.toLowerCase().includes(searchLower)
               ) {
                 return;
               }

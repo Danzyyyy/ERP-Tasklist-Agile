@@ -8,20 +8,15 @@ import { Button } from "@/Components/Elements/Button";
 import { Badge } from "@/Components/Elements/Badge";
 import { DataTableCell } from "@/Components/Elements/DataTable";
 import { TreeTableRow, TreeTableSkeletonRows } from "@/Components/Elements/TreeTable";
-import { getInitials, getAvatarTone, calculateTasksProgress } from "@/Utils/taskUtils";
+import { getInitials, getAvatarTone } from "@/Utils/taskUtils";
 import { cn } from "@/Utils/cn";
 
 const ModuleHoursCell: React.FC<{ moduleId: string }> = ({ moduleId }) => {
   const { data: progress, isLoading } = useGetModuleProgress(moduleId);
   if (isLoading) return <span className="text-muted-foreground font-mono tabular-nums">...</span>;
   if (!progress) return <span className="text-muted-foreground font-mono tabular-nums">-- Jam</span>;
-  const pct =
-    progress.totalEstimatedManHours > 0
-      ? ((progress.completedManHours / progress.totalEstimatedManHours) * 100).toFixed(1)
-      : "0.0";
-  const isComplete =
-    progress.totalEstimatedManHours > 0 &&
-    progress.completedManHours >= progress.totalEstimatedManHours;
+  const pct = progress.progressPercentage.toFixed(1);
+  const isComplete = progress.progressPercentage >= 100 && progress.totalTasks > 0;
 
   return (
     <span
@@ -87,7 +82,6 @@ export const TaskTreeRow = memo<TaskTreeRowProps>(
     // 2. OPTIONAL FEATURE ROW (Depth 1 · Folder Icon · Expand Chevron)
     if (item.kind === "FEATURE") {
       const ftr = item.data;
-      const { formattedText: hoursText } = calculateTasksProgress(ftr.tasks);
 
       return (
         <TreeTableRow
@@ -109,7 +103,7 @@ export const TaskTreeRow = memo<TaskTreeRowProps>(
             tabular
             nowrap
           >
-            {hoursText}
+            {ftr.tasks?.length || 0} Tugas
           </DataTableCell>
         </TreeTableRow>
       );
@@ -117,10 +111,10 @@ export const TaskTreeRow = memo<TaskTreeRowProps>(
 
     // 3. TASK LEAF ROW (File Icon · No Chevron · Indented Depth 1 if direct under Module, Depth 2 under Feature)
     const task = item.data;
-    const hours = Number(task.estimated_man_hours) || 0;
+    const hours = Number(task.estimatedManHours) || 0;
     const formattedHours = `${hours.toFixed(1)} h`;
 
-    const deadlineDate = task.target_deadline ? new Date(task.target_deadline) : null;
+    const deadlineDate = task.targetDeadline ? new Date(task.targetDeadline) : null;
     const isValidDeadline = deadlineDate !== null && !Number.isNaN(deadlineDate.getTime());
     const targetDateFormatted = isValidDeadline
       ? deadlineDate.toLocaleDateString("id-ID", { day: "numeric", month: "short" })
@@ -131,8 +125,8 @@ export const TaskTreeRow = memo<TaskTreeRowProps>(
       task.status !== "DONE" &&
       deadlineDate.getTime() - Date.now() <= 24 * 60 * 60 * 1000;
 
-    const hasAssignee = Boolean(task.assignee_name);
-    const picName = task.assignee_name || "Belum Ditugaskan";
+    const hasAssignee = Boolean(task.assigneeName);
+    const picName = task.assigneeName || "Belum Ditugaskan";
     const picInitial = hasAssignee ? getInitials(picName) : "—";
     const picTone = hasAssignee ? getAvatarTone(picInitial) : "slate";
 
@@ -153,14 +147,14 @@ export const TaskTreeRow = memo<TaskTreeRowProps>(
     return (
       <TreeTableRow
         level={rowLevel}
-        code={task.task_code || "TSK"}
+        code={task.taskCode || "TSK"}
         title={task.title}
         onClick={() => onSelectTask?.(task)}
       >
         {/* Bobot */}
         <DataTableCell density="compact" nowrap>
-          <Badge variant={task.complexity_weight || "LOW"} size="sm">
-            {task.complexity_weight || "LOW"}
+          <Badge variant={task.complexityWeight || "LOW"} size="sm">
+            {task.complexityWeight || "LOW"}
           </Badge>
         </DataTableCell>
 

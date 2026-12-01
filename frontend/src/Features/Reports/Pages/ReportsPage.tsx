@@ -50,9 +50,9 @@ export const ReportsPage: React.FC = () => {
   const totalHours = progress.totalEstimatedManHours;
   const progressPercent = progress.progressPercentage.toFixed(1);
 
-  const activeTasks = allTasks.filter((t) => t.status !== "DONE");
+  const activeTasks = allTasks.filter((t) => t.status !== "DONE" && t.status !== "CANCELLED");
   const remainingEstimatedHours = activeTasks.reduce(
-    (sum, t) => sum + (Number(t.estimated_man_hours) || 0),
+    (sum, t) => sum + (Number(t.estimatedManHours) || 0),
     0,
   );
 
@@ -128,8 +128,8 @@ export const ReportsPage: React.FC = () => {
             RINGKASAN DELIVERABLE PROYEK
           </span>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Rasio jam kerja selesai dibanding total estimasi. Realisasi aktual:{" "}
-            {progress.actualManHoursSpent.toFixed(1)} Jam · {progress.tasksAtRiskOrOverdue} Risiko H-1.
+            Rasio jam kerja selesai dibanding total estimasi. Tugas selesai:{" "}
+            {progress.completedTasks} / {progress.totalTasks} · Dibatalkan (di luar denominator): {progress.cancelledTasks}.
           </p>
         </div>
 
@@ -186,7 +186,7 @@ export const ReportsPage: React.FC = () => {
                 if (!picMap[picName]) {
                   picMap[picName] = { name: picName, total: 0, done: 0 };
                 }
-                const hrs = Number(t.estimated_man_hours) || 0;
+                const hrs = Number(t.estimatedManHours) || 0;
                 picMap[picName].total += hrs;
                 if (t.status === "DONE") {
                   picMap[picName].done += hrs;
@@ -277,15 +277,15 @@ export const ReportsPage: React.FC = () => {
           </DataTableHeader>
           <DataTableBody>
             {activeTasks.map((t) => {
-              const hasPic = Boolean(t.assignee_name);
+              const hasPic = Boolean(t.assigneeName);
               const picLabel = getTaskAssigneeName(t);
               const picInitial = hasPic ? getInitials(picLabel) : "";
               const picTone = hasPic ? getAvatarTone(picInitial) : "slate";
 
-              const estHrs = Number(t.estimated_man_hours) || 0;
-              const actHrs = Number(t.actual_man_hours) || 0;
+              const estHrs = Number(t.estimatedManHours) || 0;
+              const actHrs = Number(t.actualManHours) || 0;
 
-              const dlDate = t.target_deadline ? new Date(t.target_deadline) : null;
+              const dlDate = t.targetDeadline ? new Date(t.targetDeadline) : null;
               const isValidDl = dlDate !== null && !Number.isNaN(dlDate.getTime());
               const isUrgent =
                 isValidDl && dlDate.getTime() - Date.now() <= 24 * 60 * 60 * 1000;
@@ -304,7 +304,7 @@ export const ReportsPage: React.FC = () => {
                   <DataTableCell>
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="font-mono tabular-nums text-[11px] font-semibold text-primary shrink-0 w-14">
-                        {t.task_code || "TSK"}
+                        {t.taskCode || "TSK"}
                       </span>
                       <span className="font-medium text-foreground truncate">{t.title}</span>
                       {t.module?.code && (

@@ -15,10 +15,10 @@ export const useGetTaskList = (params: TaskQueryParams = {}) => {
       const response = await TaskService.getAll(params);
       const rawTasks = response.data || [];
 
-      // Saring tugas yang terikat dengan proyek aktif
       return rawTasks.filter((t) => {
-        if (t.module?.project_id) {
-          return t.module.project_id === activeProjectId;
+        const taskProjId = t.projectId || t.module?.projectId;
+        if (taskProjId) {
+          return taskProjId === activeProjectId;
         }
         return activeProjectId === DEFAULT_PROJECT_ID;
       });

@@ -12,14 +12,27 @@ export interface UpdateStatusPayload {
   status: TaskStatus;
   assigneeId?: string | null;
   assigneeName?: string | null;
+  confirmWarnings?: boolean;
 }
 
 export const useUpdateTaskStatus = (onSuccess?: () => void) => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ taskId, status, assigneeId, assigneeName }: UpdateStatusPayload) => {
-      const response = await TaskService.updateStatus(taskId, status, assigneeId, assigneeName);
+    mutationFn: async ({
+      taskId,
+      status,
+      assigneeId,
+      assigneeName,
+      confirmWarnings,
+    }: UpdateStatusPayload) => {
+      const response = await TaskService.updateStatus(
+        taskId,
+        status,
+        assigneeId,
+        assigneeName,
+        confirmWarnings,
+      );
       if (!response.success && response.status !== "success") {
         throw new Error(response.message || `Gagal mengubah status tugas ke ${status}`);
       }
@@ -40,8 +53,8 @@ export const useUpdateTaskStatus = (onSuccess?: () => void) => {
               ? {
                   ...task,
                   status: variables.status,
-                  assignee_id: variables.assigneeId ?? task.assignee_id,
-                  assignee_name: variables.assigneeName ?? task.assignee_name,
+                  assigneeId: variables.assigneeId ?? task.assigneeId,
+                  assigneeName: variables.assigneeName ?? task.assigneeName,
                 }
               : task,
           ),
@@ -67,4 +80,3 @@ export const useUpdateTaskStatus = (onSuccess?: () => void) => {
 };
 
 export default useUpdateTaskStatus;
-

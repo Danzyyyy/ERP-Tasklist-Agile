@@ -21,8 +21,8 @@ export function useSignOffForm(task: Task | null, onClose: () => void, isOpen = 
   const isPm = role === "PROJECT_MANAGER";
   const isTl = role === "TECHNICAL_LEAD";
 
-  const isPmVerified = Boolean(activeTask?.is_pm_verified);
-  const isTlSigned = Boolean(activeTask?.is_tl_signed);
+  const isPmVerified = Boolean(activeTask?.isPmVerified);
+  const isTlSigned = Boolean(activeTask?.isTlSigned);
 
   const handlePmVerify = () => {
     if (!task) return;

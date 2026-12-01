@@ -3,7 +3,13 @@ import { z } from "zod";
 
 export const SubmitReviewSchema = z
   .object({
-    review_type: z.enum(["CODE_REVIEW", "TESTING"]),
+    review_type: z.enum([
+      "CODE_REVIEW",
+      "QA_TESTING",
+      "TESTING",
+      "RESULT_REVIEW",
+      "ACCEPTANCE_REVIEW",
+    ]),
     result: z.enum(["PASSED", "REJECTED"]),
     notes: z.string().optional(),
   })

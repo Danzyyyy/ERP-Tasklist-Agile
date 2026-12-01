@@ -40,11 +40,11 @@ export const AssigneeModal = memo<AssigneeModalProps>(
             {mode === "ASSIGN_ONLY" ? (
               <>
                 Pilih atau ubah pelaksana untuk tugas{" "}
-                <strong className="font-mono text-foreground">{task.task_code}</strong>.
+                <strong className="font-mono text-foreground">{task.taskCode}</strong>.
               </>
             ) : (
               <>
-                Tugas <strong className="font-mono text-foreground">{task.task_code}</strong>{" "}
+                Tugas <strong className="font-mono text-foreground">{task.taskCode}</strong>{" "}
                 memerlukan pelaksana sebelum masuk ke tahap Development.
               </>
             )}

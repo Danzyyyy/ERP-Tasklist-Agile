@@ -72,9 +72,8 @@ export const ProjectsPage: React.FC = () => {
   // Modules belonging to the active project
   const projectModules = useMemo(() => {
     return rawModules.filter((m) => {
-      // If module has project_id, match it; otherwise if it's default ERP project, associate it
-      if (m.project_id) {
-        return m.project_id === activeProjectId;
+      if (m.projectId) {
+        return m.projectId === activeProjectId;
       }
       return activeProjectId === DEFAULT_PROJECT_ID;
     });

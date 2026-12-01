@@ -24,15 +24,15 @@ export const KanbanCard = memo<KanbanCardProps>(
   ({ task, userRole, onSelect, onDragStart, onDragEnd }) => {
     const isDraggable = canRoleDragKanbanCard(userRole, task.status);
 
-    const picName = task.assignee_name || (typeof task.pic === "string" ? task.pic : task.pic?.name) || "Belum Ditugaskan";
+    const picName = task.assigneeName || "Belum Ditugaskan";
     const picInitials = getInitials(picName);
     const picTone = getAvatarTone(picInitials);
 
-    const hours = Number(task.estimated_man_hours) || 8;
-    const moduleName = task.module?.title || "Manajemen Rekening";
-    const dateFormatted = task.target_date
-      ? new Date(task.target_date).toLocaleDateString("id-ID", { day: "numeric", month: "short" })
-      : "18 Okt";
+    const hours = Number(task.estimatedManHours) || 0;
+    const moduleName = task.module?.name || task.moduleName || "Modul Proyek";
+    const dateFormatted = task.targetDeadline
+      ? new Date(task.targetDeadline).toLocaleDateString("id-ID", { day: "numeric", month: "short" })
+      : "—";
 
     return (
       <Card
@@ -56,7 +56,7 @@ export const KanbanCard = memo<KanbanCardProps>(
       >
         {/* Header Row: Task Code & Menu dots */}
         <div className="flex items-center justify-between text-xs text-muted-foreground">
-          <span className="font-mono text-xs">{task.task_code || "#TSK-01"}</span>
+          <span className="font-mono text-xs">{task.taskCode || "#TSK"}</span>
           <Button
             type="button"
             variant="ghostMuted"
@@ -83,8 +83,8 @@ export const KanbanCard = memo<KanbanCardProps>(
         {/* Complexity, Man-hour & PIC Avatar */}
         <div className="flex items-center justify-between pt-0.5">
           <div className="flex items-center gap-2">
-            <Badge variant={task.complexity_weight || "MEDIUM"} size="sm">
-              {task.complexity_weight || "MEDIUM"}
+            <Badge variant={task.complexityWeight || "MEDIUM"} size="sm">
+              {task.complexityWeight || "MEDIUM"}
             </Badge>
             <span className="text-xs font-mono text-muted-foreground">
               {hours}h

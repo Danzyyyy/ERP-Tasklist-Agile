@@ -47,7 +47,7 @@ export const ApprovalModal = memo<ApprovalModalProps>(({ task, isOpen, onClose }
       description={
         <div className="wrap-break-word leading-relaxed">
           Evaluasi rilis untuk tugas{" "}
-          <strong className="font-mono text-foreground">{task.task_code}</strong>: "{task.title}".
+          <strong className="font-mono text-foreground">{task.taskCode}</strong>: "{task.title}".
         </div>
       }
       footer={
@@ -86,9 +86,9 @@ export const ApprovalModal = memo<ApprovalModalProps>(({ task, isOpen, onClose }
             <p className="mt-2 text-[11px] text-muted-foreground leading-relaxed italic">
               {tlApproval?.notes || "Belum ada catatan persetujuan teknis dari TL."}
             </p>
-            {tlApproval?.approver_name && (
+            {tlApproval?.approverName && (
               <span className="text-[9px] text-muted-foreground block mt-1.5">
-                Oleh: {tlApproval.approver_name} · {formatDateTime(getApprovalTimestamp(tlApproval))}
+                Oleh: {tlApproval.approverName} · {formatDateTime(getApprovalTimestamp(tlApproval))}
               </span>
             )}
           </div>
@@ -115,9 +115,9 @@ export const ApprovalModal = memo<ApprovalModalProps>(({ task, isOpen, onClose }
             <p className="mt-2 text-[11px] text-muted-foreground leading-relaxed italic">
               {pmApproval?.notes || "Belum ada catatan persetujuan manajerial dari PM."}
             </p>
-            {pmApproval?.approver_name && (
+            {pmApproval?.approverName && (
               <span className="text-[9px] text-muted-foreground block mt-1.5">
-                Oleh: {pmApproval.approver_name} · {formatDateTime(getApprovalTimestamp(pmApproval))}
+                Oleh: {pmApproval.approverName} · {formatDateTime(getApprovalTimestamp(pmApproval))}
               </span>
             )}
           </div>

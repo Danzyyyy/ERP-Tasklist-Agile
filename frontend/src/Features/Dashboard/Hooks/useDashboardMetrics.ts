@@ -33,8 +33,8 @@ export function useDashboardMetrics(tasks: Task[], progressPercentage = 0) {
     const now = Date.now();
     return [...pool]
       .sort((a, b) => {
-        const aDeadline = a.target_deadline ? new Date(a.target_deadline).getTime() : Infinity;
-        const bDeadline = b.target_deadline ? new Date(b.target_deadline).getTime() : Infinity;
+        const aDeadline = a.targetDeadline ? new Date(a.targetDeadline).getTime() : Infinity;
+        const bDeadline = b.targetDeadline ? new Date(b.targetDeadline).getTime() : Infinity;
 
         // 1. Overdue tasks first
         const aOverdue = aDeadline < now && a.status !== "DONE";
@@ -44,18 +44,22 @@ export function useDashboardMetrics(tasks: Task[], progressPercentage = 0) {
 
         // 2. Complexity weight: HIGH (3) > MEDIUM (2) > LOW (1)
         const weightScore: Record<ComplexityWeight, number> = { HIGH: 3, MEDIUM: 2, LOW: 1 };
-        const aWeight = weightScore[a.complexity_weight] || 1;
-        const bWeight = weightScore[b.complexity_weight] || 1;
+        const aWeight = weightScore[a.complexityWeight] || 1;
+        const bWeight = weightScore[b.complexityWeight] || 1;
         if (bWeight !== aWeight) return bWeight - aWeight;
 
-        // 3. Status priority: DEVELOPMENT > CODE_REVIEW > TESTING > RELEASED > DRAFT
-        const statusScore: Record<TaskStatus, number> = {
+        // 3. Status priority
+        const statusScore: Record<string, number> = {
+          IN_PROGRESS: 5,
           DEVELOPMENT: 5,
+          IN_REVIEW: 4,
           CODE_REVIEW: 4,
           TESTING: 3,
+          TODO: 2,
           RELEASED: 2,
           DRAFT: 1,
           DONE: 0,
+          CANCELLED: 0,
         };
         const aStatus = statusScore[a.status] ?? 0;
         const bStatus = statusScore[b.status] ?? 0;
@@ -66,7 +70,7 @@ export function useDashboardMetrics(tasks: Task[], progressPercentage = 0) {
       })
       .slice(0, 3)
       .map((t) => {
-        const deadline = t.target_deadline ? new Date(t.target_deadline).getTime() : Infinity;
+        const deadline = t.targetDeadline ? new Date(t.targetDeadline).getTime() : Infinity;
         return {
           ...t,
           isOverdue: deadline < now && t.status !== "DONE",
@@ -82,7 +86,11 @@ export function useDashboardMetrics(tasks: Task[], progressPercentage = 0) {
       DEVELOPMENT: 0,
       CODE_REVIEW: 0,
       TESTING: 0,
+      TODO: 0,
+      IN_PROGRESS: 0,
+      IN_REVIEW: 0,
       DONE: 0,
+      CANCELLED: 0,
     };
     tasks.forEach((t) => {
       if (counts[t.status] !== undefined) {
@@ -96,9 +104,9 @@ export function useDashboardMetrics(tasks: Task[], progressPercentage = 0) {
   const complexityBreakdown = useMemo(() => {
     return tasks.reduce(
       (acc, t) => {
-        const h = Number(t.estimated_man_hours) || 0;
-        if (t.complexity_weight === "HIGH") acc.high += h;
-        else if (t.complexity_weight === "MEDIUM") acc.medium += h;
+        const h = Number(t.estimatedManHours) || 0;
+        if (t.complexityWeight === "HIGH") acc.high += h;
+        else if (t.complexityWeight === "MEDIUM") acc.medium += h;
         else acc.low += h;
         return acc;
       },
@@ -110,9 +118,9 @@ export function useDashboardMetrics(tasks: Task[], progressPercentage = 0) {
   const atRiskTasks = useMemo(() => {
     const now = Date.now();
     return tasks
-      .filter((t) => t.status !== "DONE")
+      .filter((t) => t.status !== "DONE" && t.status !== "CANCELLED")
       .map((t) => {
-        const deadline = t.target_deadline ? new Date(t.target_deadline).getTime() : Infinity;
+        const deadline = t.targetDeadline ? new Date(t.targetDeadline).getTime() : Infinity;
         const isOverdue = deadline < now;
         const daysRemaining = Math.ceil((deadline - now) / (1000 * 60 * 60 * 24));
         return {
@@ -131,25 +139,29 @@ export function useDashboardMetrics(tasks: Task[], progressPercentage = 0) {
 
   // 6. Dynamic Team Workload
   const teamWorkload = useMemo<TeamMemberWorkload[]>(() => {
-    const members: TeamMemberWorkload[] = [
-      { id: "TW", name: "Wildan", role: "PM", tone: "indigo", activeTasks: 0 },
-      { id: "FZ", name: "Fauzan", role: "TL", tone: "emerald", activeTasks: 0 },
-      { id: "AR", name: "Ariel", role: "Dev", tone: "purple", activeTasks: 0 },
-      { id: "FJ", name: "Fajri", role: "Dev", tone: "blue", activeTasks: 0 },
-      { id: "VD", name: "Valdric", role: "QA", tone: "amber", activeTasks: 0 },
-    ];
+    const map = new Map<string, TeamMemberWorkload>();
+    const tones: TeamMemberWorkload["tone"][] = ["indigo", "emerald", "purple", "blue", "amber"];
 
     tasks.forEach((t) => {
-      if (t.status === "DONE") return;
-      const pic = (t.assignee_name || "").toLowerCase();
-      if (pic.includes("ariel")) members[2].activeTasks++;
-      else if (pic.includes("fajri")) members[3].activeTasks++;
-      else if (t.status === "TESTING") members[4].activeTasks++;
-      else if (t.status === "CODE_REVIEW") members[1].activeTasks++;
-      else if (t.status === "DRAFT") members[0].activeTasks++;
+      if (t.status === "DONE" || t.status === "CANCELLED") return;
+      const picName = (t.assigneeName || "").trim();
+      if (!picName) return;
+      const existing = map.get(picName);
+      if (existing) {
+        existing.activeTasks++;
+      } else {
+        const idx = map.size;
+        map.set(picName, {
+          id: t.assigneeId || picName,
+          name: picName,
+          role: "PIC",
+          tone: tones[idx % tones.length],
+          activeTasks: 1,
+        });
+      }
     });
 
-    return members;
+    return Array.from(map.values()).slice(0, 5);
   }, [tasks]);
 
   // 7. Dynamic Activities
@@ -161,17 +173,17 @@ export function useDashboardMetrics(tasks: Task[], progressPercentage = 0) {
       list.push({
         id: `done-${t.id}`,
         title: `${t.title} disahkan`,
-        subtitle: `${t.tl_signed_by || "Fauzan (TL)"} · Selesai`,
+        subtitle: `${t.tlSignedBy || "Technical Lead"} · Selesai`,
         tone: "success",
       });
     });
 
-    const testingTasks = tasks.filter((t) => t.status === "TESTING");
+    const testingTasks = tasks.filter((t) => t.status === "TESTING" || t.status === "IN_REVIEW");
     testingTasks.slice(0, 2).forEach((t) => {
       list.push({
         id: `test-${t.id}`,
-        title: `${t.title} siap diuji QA`,
-        subtitle: `${t.assignee_name || "Tim"} · Tahap Testing`,
+        title: `${t.title} dalam peninjauan`,
+        subtitle: `${t.assigneeName || "Tim"} · Ditinjau`,
         tone: "warning",
       });
     });
@@ -181,17 +193,17 @@ export function useDashboardMetrics(tasks: Task[], progressPercentage = 0) {
       list.push({
         id: `cr-${t.id}`,
         title: `${t.title} diajukan code review`,
-        subtitle: `${t.assignee_name || "Tim"} · Code Review`,
+        subtitle: `${t.assigneeName || "Tim"} · Code Review`,
         tone: "purple",
       });
     });
 
-    const devTasks = tasks.filter((t) => t.status === "DEVELOPMENT");
+    const devTasks = tasks.filter((t) => t.status === "DEVELOPMENT" || t.status === "IN_PROGRESS");
     devTasks.slice(0, 1).forEach((t) => {
       list.push({
         id: `dev-${t.id}`,
         title: `${t.title} sedang dikerjakan`,
-        subtitle: `${t.assignee_name || "Developer"} · In Progress`,
+        subtitle: `${t.assigneeName || "Pelaksana"} · In Progress`,
         tone: "primary",
       });
     });

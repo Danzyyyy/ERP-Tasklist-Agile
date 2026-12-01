@@ -6,8 +6,6 @@ import { Button } from "@/Components/Elements/Button";
 import { Badge } from "@/Components/Elements/Badge";
 import { Skeleton } from "@/Components/Elements/Skeleton";
 import { ROUTE_PATHS } from "@/Constants/RouteConstant";
-import { formatManHours } from "@/Utils/formatters";
-import { calculateTasksProgress } from "@/Utils/taskUtils";
 import type { Module, Task } from "@/Types/task";
 import { Plus, ArrowRight, Info } from "lucide-react";
 
@@ -20,8 +18,7 @@ export interface ModuleCardProps {
 
 export const ModuleCard = memo<ModuleCardProps>(({ module: mod, tasks, canManage, onAddFeature }) => {
   const navigate = useNavigate();
-  const moduleTasks = tasks.filter((t) => t.module_id === mod.id);
-  const { totalHours: moduleHours } = calculateTasksProgress(moduleTasks);
+  const moduleTasks = tasks.filter((t) => t.moduleId === mod.id);
   const features = mod.features || [];
 
   return (
@@ -38,7 +35,7 @@ export const ModuleCard = memo<ModuleCardProps>(({ module: mod, tasks, canManage
               {features.length} Fitur
             </Badge>
             <Badge variant="outline" size="sm">
-              {moduleTasks.length} Tugas ({formatManHours(moduleHours)})
+              {moduleTasks.length} Tugas
             </Badge>
           </div>
 
@@ -104,8 +101,7 @@ export const ModuleCard = memo<ModuleCardProps>(({ module: mod, tasks, canManage
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {features.map((ftr) => {
-              const ftrTasks = tasks.filter((t) => t.feature_id === ftr.id);
-              const { totalHours: ftrHours } = calculateTasksProgress(ftrTasks);
+              const ftrTasks = tasks.filter((t) => t.featureId === ftr.id);
 
               return (
                 <Card
@@ -122,7 +118,7 @@ export const ModuleCard = memo<ModuleCardProps>(({ module: mod, tasks, canManage
                         {ftr.code}
                       </Badge>
                       <span className="text-[10px] text-muted-foreground font-mono">
-                        {ftrTasks.length} Tugas · {formatManHours(ftrHours)}
+                        {ftrTasks.length} Tugas
                       </span>
                     </div>
 

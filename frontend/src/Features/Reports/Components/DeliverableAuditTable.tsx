@@ -44,16 +44,16 @@ export const DeliverableAuditTable = memo<DeliverableAuditTableProps>(({ tasks }
           {tasks.map((task) => (
             <DataTableRow key={task.id}>
               <DataTableCell tabular nowrap tone="primary" weight="bold">
-                {task.task_code}
+                {task.taskCode}
               </DataTableCell>
               <DataTableCell weight="medium">{task.title}</DataTableCell>
               <DataTableCell>
-                <Badge variant={task.complexity_weight} size="sm">
-                  {task.complexity_weight}
+                <Badge variant={task.complexityWeight} size="sm">
+                  {task.complexityWeight}
                 </Badge>
               </DataTableCell>
               <DataTableCell align="right" tabular nowrap weight="semibold">
-                {formatManHours(task.estimated_man_hours)}
+                {formatManHours(task.estimatedManHours)}
               </DataTableCell>
               <DataTableCell>
                 <Badge variant={task.status} size="sm" dot>
@@ -61,7 +61,7 @@ export const DeliverableAuditTable = memo<DeliverableAuditTableProps>(({ tasks }
                 </Badge>
               </DataTableCell>
               <DataTableCell>
-                {task.is_pm_verified ? (
+                {task.isPmVerified ? (
                   <span className="text-success-subtle-foreground font-semibold flex items-center gap-1 text-[11px]">
                     <CheckCircle2 className="size-3 text-success" />
                     Terverifikasi
@@ -71,7 +71,7 @@ export const DeliverableAuditTable = memo<DeliverableAuditTableProps>(({ tasks }
                 )}
               </DataTableCell>
               <DataTableCell>
-                {task.is_tl_signed ? (
+                {task.isTlSigned ? (
                   <span className="text-success-subtle-foreground font-semibold flex items-center gap-1 text-[11px]">
                     <CheckCircle2 className="size-3 text-success" />
                     Disahkan

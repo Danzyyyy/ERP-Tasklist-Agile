@@ -21,7 +21,7 @@ export function useModulesOverview() {
     const totalModules = modules.length;
     const totalFeatures = modules.reduce((acc, m) => acc + (m.features?.length || 0), 0);
     const totalTasks = tasks.length;
-    const totalManHours = tasks.reduce((acc, t) => acc + (Number(t.estimated_man_hours) || 0), 0);
+    const totalManHours = tasks.reduce((acc, t) => acc + (Number(t.estimatedManHours) || 0), 0);
 
     return {
       totalModules,

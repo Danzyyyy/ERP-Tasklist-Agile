@@ -65,16 +65,16 @@ export function getAvatarTone(
 
 export function getTaskReviewLogs(task?: Task | null): TaskReviewLog[] {
   if (!task) return [];
-  return task.review_logs ?? task.reviewLogs ?? [];
+  return task.reviewLogs ?? [];
 }
 
 /**
- * Menentukan apakah task berada dalam status REWORK aktif (kembali ke DEVELOPMENT setelah ada penolakan review).
+ * Menentukan apakah task berada dalam status REWORK aktif (kembali ke pengerjaan setelah penolakan review).
  */
 export function isTaskRework(task?: Task | null): boolean {
   if (!task) return false;
-  if (task.rework) return true;
-  if (task.status !== "DEVELOPMENT") return false;
+  if (task.isRework) return true;
+  if (task.status !== "DEVELOPMENT" && task.status !== "IN_PROGRESS") return false;
   return getTaskReviewLogs(task).some((log) => log.result === "REJECTED");
 }
 
@@ -83,26 +83,24 @@ export function isTaskRework(task?: Task | null): boolean {
  */
 export function getTaskAssigneeName(task?: Task | null): string {
   if (!task) return "Belum Ditugaskan";
-  if (typeof task.pic === "string" && task.pic.trim()) return task.pic;
-  if (task.pic && typeof task.pic === "object" && task.pic.name) return task.pic.name;
-  if (task.assignee_name && task.assignee_name.trim()) return task.assignee_name;
+  if (task.assigneeName && task.assigneeName.trim()) return task.assigneeName;
   return "Belum Ditugaskan";
 }
 
 /**
- * Mengambil nilai actual man-hours sesuai kontrak OpenAPI (`actual_man_hours`) dengan fallback legacy.
+ * Mengambil nilai actual man-hours sesuai kontrak camelCase (`actualManHours`).
  */
 export function getTaskActualManHours(task?: Task | null): number {
   if (!task) return 0;
-  return task.actual_man_hours ?? task.actual_man_hours_spent ?? 0;
+  return task.actualManHours ?? 0;
 }
 
 /**
- * Mengambil timestamp aksi approval (`actioned_at` dari Laravel Model) dengan fallback aman.
+ * Mengambil timestamp aksi approval (`actionedAt` dari backend) dengan fallback aman.
  */
 export function getApprovalTimestamp(approval?: TaskApproval | null): string | null {
   if (!approval) return null;
-  return approval.actioned_at ?? approval.approved_at ?? approval.created_at ?? null;
+  return approval.actionedAt ?? approval.createdAt ?? null;
 }
 
 /**
@@ -115,7 +113,11 @@ export const ALLOWED_KANBAN_TRANSITIONS: Record<TaskStatus, readonly TaskStatus[
   DEVELOPMENT: ["CODE_REVIEW"],
   CODE_REVIEW: ["TESTING", "DEVELOPMENT"],
   TESTING: ["DONE", "DEVELOPMENT"],
+  TODO: ["IN_PROGRESS"],
+  IN_PROGRESS: ["IN_REVIEW"],
+  IN_REVIEW: ["IN_PROGRESS", "DONE"],
   DONE: [],
+  CANCELLED: [],
 } as const;
 
 /**
@@ -270,23 +272,8 @@ export function canRoleSubmitReview(
   reviewType: ReviewType,
 ): boolean {
   if (!role || role === "DEVELOPER") return false;
-  if (reviewType === "CODE_REVIEW") {
+  if (reviewType === "CODE_REVIEW" || reviewType === "RESULT_REVIEW") {
     return role === "TECHNICAL_LEAD" || role === "PROJECT_MANAGER";
   }
   return role === "TESTER" || role === "TECHNICAL_LEAD" || role === "PROJECT_MANAGER";
-}
-
-/**
- * Menghitung man-hours progress (total vs selesai) untuk kumpulan task (fitur/modul).
- */
-export function calculateTasksProgress(tasks: Task[] = []): { totalHours: number; doneHours: number; formattedText: string } {
-  const totalHours = tasks.reduce((sum, t) => sum + (Number(t.estimated_man_hours) || 0), 0);
-  const doneHours = tasks
-    .filter((t) => t.status === "DONE")
-    .reduce((sum, t) => sum + (Number(t.estimated_man_hours) || 0), 0);
-  return {
-    totalHours,
-    doneHours,
-    formattedText: `${doneHours.toFixed(0)} / ${totalHours.toFixed(0)} Jam`,
-  };
 }

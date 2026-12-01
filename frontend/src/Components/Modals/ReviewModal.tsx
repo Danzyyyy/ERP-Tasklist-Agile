@@ -37,7 +37,7 @@ export const ReviewModal = memo<ReviewModalProps>(({ task, isOpen, onClose, init
       }
       description={
         <div className="wrap-break-word leading-relaxed">
-          Catat hasil pemeriksaan untuk tugas <strong className="font-mono text-foreground">{task.task_code}</strong>: "{task.title}".
+          Catat hasil pemeriksaan untuk tugas <strong className="font-mono text-foreground">{task.taskCode}</strong>: "{task.title}".
         </div>
       }
       footer={
