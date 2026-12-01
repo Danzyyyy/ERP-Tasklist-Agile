@@ -205,14 +205,18 @@ class TaskController extends Controller
     }
 
     /**
-     * Assign PIC to task.
+     * Assign PIC, reviewer, and/or tester to task (per-task assignments recorded in E-4).
      * Guarded: Role & task lifecycle status guards (must be released from DRAFT).
      */
     public function assign(Request $request, string $id): JsonResponse
     {
         $request->validate([
-            'assignee_id' => ['required', 'string'],
-            'assignee_name' => ['required', 'string'],
+            'assignee_id' => ['nullable', 'string', 'required_without_all:reviewer_id,tester_id'],
+            'assignee_name' => ['nullable', 'string', 'required_with:assignee_id'],
+            'reviewer_id' => ['nullable', 'string'],
+            'reviewer_name' => ['nullable', 'string', 'required_with:reviewer_id'],
+            'tester_id' => ['nullable', 'string'],
+            'tester_name' => ['nullable', 'string', 'required_with:tester_id'],
         ]);
 
         $authUser = $request->attributes->get('auth_user');
@@ -235,6 +239,12 @@ class TaskController extends Controller
         }
 
         if (in_array($userRole, ['ASSIGNEE', 'DEVELOPER'], true)) {
+            if ($request->filled('reviewer_id') || $request->filled('tester_id')) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Pelaksana tidak berwenang menetapkan reviewer atau tester tugas.',
+                ], 403);
+            }
             if ($request->input('assignee_id') !== ($authUser['id'] ?? '')) {
                 return response()->json([
                     'status' => 'error',
@@ -248,15 +258,19 @@ class TaskController extends Controller
             ], 403);
         }
 
-        $task->update([
-            'assignee_id' => $request->input('assignee_id'),
-            'assignee_name' => $request->input('assignee_name'),
-        ]);
+        $updates = [];
+        foreach (['assignee_id', 'assignee_name', 'reviewer_id', 'reviewer_name', 'tester_id', 'tester_name'] as $field) {
+            if ($request->filled($field)) {
+                $updates[$field] = $request->input($field);
+            }
+        }
+
+        $task->update($updates);
 
         return response()->json([
             'status' => 'success',
-            'message' => 'Pelaksana berhasil ditugaskan.',
-            'data' => $task,
+            'message' => 'Penugasan tugas berhasil diperbarui.',
+            'data' => $task->fresh(),
         ]);
     }
 }

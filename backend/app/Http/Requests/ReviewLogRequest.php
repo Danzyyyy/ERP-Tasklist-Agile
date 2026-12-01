@@ -6,6 +6,7 @@ use App\Enums\ReviewResult;
 use App\Enums\ReviewType;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules\Enum;
+use Illuminate\Validation\Validator;
 
 class ReviewLogRequest extends FormRequest
 {
@@ -14,19 +15,24 @@ class ReviewLogRequest extends FormRequest
         return true;
     }
 
-    protected function prepareForValidation(): void
-    {
-        if ($this->has('review_type') && strtoupper((string) $this->input('review_type')) === 'QA_TESTING') {
-            $this->merge(['review_type' => 'TESTING']);
-        }
-    }
-
     public function rules(): array
     {
         return [
             'review_type' => ['required', new Enum(ReviewType::class)],
             'result' => ['required', new Enum(ReviewResult::class)],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['required_if:result,REJECTED', 'nullable', 'string'],
         ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator) {
+            if ($this->input('result') === ReviewResult::REJECTED->value) {
+                $notes = trim((string) $this->input('notes', ''));
+                if ($notes === '') {
+                    $validator->errors()->add('notes', 'Catatan temuan wajib diisi saat menolak (REJECTED) hasil peninjauan.');
+                }
+            }
+        });
     }
 }

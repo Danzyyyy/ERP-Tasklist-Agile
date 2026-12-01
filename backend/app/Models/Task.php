@@ -40,6 +40,10 @@ class Task extends Model
         'tl_signed_by',
         'assignee_id',
         'assignee_name',
+        'reviewer_id',
+        'reviewer_name',
+        'tester_id',
+        'tester_name',
         'created_by',
     ];
 
@@ -90,6 +94,14 @@ class Task extends Model
     public function isReleased(): bool
     {
         return $this->releaseState === 'RELEASED';
+    }
+
+    /**
+     * @return array<int, \App\Enums\ReviewType>
+     */
+    public function expectedReviewStages(): array
+    {
+        return ($this->task_type ?? TaskType::DEVELOPMENT)->reviewStages();
     }
 
     public function module(): BelongsTo

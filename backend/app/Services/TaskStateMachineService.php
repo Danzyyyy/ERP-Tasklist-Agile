@@ -205,7 +205,7 @@ class TaskStateMachineService
     }
 
     /**
-     * Record a manual review/testing log and execute rework transition if rejected.
+     * Record a manual review/testing log for IN_REVIEW sub-stages and execute rework transition if rejected.
      */
     public function processReview(
         Task $task,
@@ -217,8 +217,52 @@ class TaskStateMachineService
     ): TaskReviewLog {
         if (in_array($task->status, [TaskStatus::DONE, TaskStatus::CANCELLED], true)) {
             throw ValidationException::withMessages([
-                'status' => ['Tugas yang telah berstatus DONE tidak dapat ditinjau atau diuji ulang.']
+                'status' => ['Tugas yang telah berstatus DONE tidak dapat ditinjau atau diuji ulang.'],
             ]);
+        }
+
+        if ($task->status !== TaskStatus::IN_REVIEW) {
+            throw ValidationException::withMessages([
+                'status' => ['Peninjauan hanya dapat dilakukan saat tugas berstatus IN_REVIEW.'],
+            ]);
+        }
+
+        $stages = $task->expectedReviewStages();
+        if (!in_array($reviewType, $stages, true)) {
+            $taskTypeVal = ($task->task_type ?? \App\Enums\TaskType::DEVELOPMENT)->value;
+            $allowed = implode(', ', array_map(fn (ReviewType $s) => $s->value, $stages));
+            throw ValidationException::withMessages([
+                'review_type' => ["Tahap {$reviewType->value} tidak sesuai untuk tipe tugas {$taskTypeVal}. Tahap yang berlaku: {$allowed}."],
+            ]);
+        }
+
+        if ($result === ReviewResult::REJECTED && trim((string) $notes) === '') {
+            throw ValidationException::withMessages([
+                'notes' => ['Catatan temuan wajib diisi saat menolak (REJECTED) hasil peninjauan.'],
+            ]);
+        }
+
+        // Enforce sequential stage order: Stage 2 requires Stage 1 PASSED since the last rejection
+        if ($reviewType === $stages[1]) {
+            $logs = TaskReviewLog::where('task_id', $task->id)
+                ->orderBy('created_at', 'asc')
+                ->orderBy('id', 'asc')
+                ->get();
+
+            $stage1PassedSinceLastReject = false;
+            foreach ($logs as $existingLog) {
+                if ($existingLog->result === ReviewResult::REJECTED) {
+                    $stage1PassedSinceLastReject = false;
+                } elseif ($existingLog->review_type === $stages[0] && $existingLog->result === ReviewResult::PASSED) {
+                    $stage1PassedSinceLastReject = true;
+                }
+            }
+
+            if (!$stage1PassedSinceLastReject) {
+                throw ValidationException::withMessages([
+                    'review_type' => ["Tahap {$stages[0]->value} wajib lulus (PASSED) terlebih dahulu sebelum {$stages[1]->value}."],
+                ]);
+            }
         }
 
         $log = TaskReviewLog::create([

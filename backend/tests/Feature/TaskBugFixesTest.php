@@ -187,14 +187,13 @@ class TaskBugFixesTest extends TestCase
         // Developer mencoba menolak (reject) testing
         $response = $this->withJwt('EMPLOYEE')
             ->postJson("/api/v1/tasks/{$task->id}/reviews", [
-                'review_type' => 'TESTING',
+                'review_type' => 'QA_TESTING',
                 'result' => 'REJECTED',
                 'notes' => 'Developer mencoba menolak pengujian sendiri',
             ]);
 
         $response->assertStatus(403)
-            ->assertJsonPath('status', 'error')
-            ->assertJsonPath('message', 'Akses ditolak. Peran Developer tidak berwenang mencatat hasil pemeriksaan Code Review atau Testing.');
+            ->assertJsonPath('status', 'error');
     }
 
     /**

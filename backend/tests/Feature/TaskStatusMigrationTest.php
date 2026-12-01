@@ -25,8 +25,9 @@ class TaskStatusMigrationTest extends TestCase
 
     public function test_migration_maps_legacy_statuses_and_rolls_back_cleanly(): void
     {
-        // Roll back the 4-status migration to restore the legacy schema
-        Artisan::call('migrate:rollback', ['--step' => 1]);
+        // Roll back back to before the 4-status migration to restore the legacy schema
+        $steps = DB::table('migrations')->where('migration', '>=', '2026_11_01_000001')->count();
+        Artisan::call('migrate:rollback', ['--step' => $steps]);
 
         $this->assertFalse(Schema::hasTable('task_pm_checklists'));
         $this->assertFalse(Schema::hasColumn('tasks', 'task_type'));
@@ -94,7 +95,8 @@ class TaskStatusMigrationTest extends TestCase
         $this->assertNotNull($doneTask->completed_at);
 
         // Roll back again and verify inverse mapping
-        Artisan::call('migrate:rollback', ['--step' => 1]);
+        $steps = DB::table('migrations')->where('migration', '>=', '2026_11_01_000001')->count();
+        Artisan::call('migrate:rollback', ['--step' => $steps]);
         $this->assertFalse(Schema::hasTable('task_pm_checklists'));
         $this->assertEquals('DRAFT', DB::table('tasks')->where('id', $legacyIds['DRAFT'])->value('status'));
         $this->assertEquals('RELEASED', DB::table('tasks')->where('id', $legacyIds['RELEASED'])->value('status'));
