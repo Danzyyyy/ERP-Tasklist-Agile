@@ -14,12 +14,13 @@ import {
   getReleaseStateLabel,
   isTaskRework,
 } from "@/Utils/taskUtils";
-import type { Task, TaskStatus } from "@/Types/task";
+import type { Task, TaskDependencyItem, TaskStatus } from "@/Types/task";
 import type { UserRole } from "@/Types/auth";
-import { Link2, Lock, MoreHorizontal, RotateCcw } from "lucide-react";
+import { AlertTriangle, Link2, Lock, MoreHorizontal, RotateCcw } from "lucide-react";
 
 export interface KanbanCardProps {
   task: Task;
+  dependencies?: TaskDependencyItem[];
   userRole?: UserRole | null;
   onSelect: (task: Task) => void;
   onAdvance: (task: Task, nextStatus: TaskStatus) => void;
@@ -29,12 +30,25 @@ export interface KanbanCardProps {
 }
 
 export const KanbanCard = memo<KanbanCardProps>(
-  ({ task, userRole, onSelect, onDragStart, onDragEnd }) => {
+  ({ task, dependencies, userRole, onSelect, onDragStart, onDragEnd }) => {
     const isDraggable = canRoleDragKanbanCard(userRole, task.status, task);
     const lockHint = getKanbanLockHint(userRole, task.status, task);
     const releaseState = getReleaseState(task);
     const rework = isTaskRework(task);
-    const depCount = task.dependencies?.length ?? 0;
+    const resolvedDeps = dependencies ?? task.dependencies ?? [];
+    const depCount = resolvedDeps.length;
+    const unmetHardBlocks = resolvedDeps.filter(
+      (d) =>
+        d.dependencyType === "HARD_BLOCK" &&
+        d.prerequisiteTask &&
+        d.prerequisiteTask.status !== "DONE",
+    ).length;
+    const unmetWarnings = resolvedDeps.filter(
+      (d) =>
+        d.dependencyType === "WARNING" &&
+        d.prerequisiteTask &&
+        d.prerequisiteTask.status !== "DONE",
+    ).length;
 
     const picName = task.assigneeName || "Belum Ditugaskan";
     const picInitials = getInitials(picName);
@@ -120,9 +134,30 @@ export const KanbanCard = memo<KanbanCardProps>(
             </Badge>
             <span className="text-xs font-mono text-muted-foreground">{hours}h</span>
             {depCount > 0 && (
-              <Badge variant="outline" size="xs" casing="normal" title={`${depCount} dependensi prasyarat`}>
-                <Link2 className="size-2.5" />
-                {depCount}
+              <Badge
+                variant={unmetHardBlocks > 0 ? "destructive" : unmetWarnings > 0 ? "warning" : "outline"}
+                size="xs"
+                casing="normal"
+                title={
+                  unmetHardBlocks > 0
+                    ? `${unmetHardBlocks} prasyarat HARD_BLOCK belum DONE`
+                    : unmetWarnings > 0
+                      ? `${unmetWarnings} prasyarat WARNING belum DONE`
+                      : `${depCount} dependensi prasyarat`
+                }
+              >
+                {unmetHardBlocks > 0 ? (
+                  <Lock className="size-2.5" />
+                ) : unmetWarnings > 0 ? (
+                  <AlertTriangle className="size-2.5" />
+                ) : (
+                  <Link2 className="size-2.5" />
+                )}
+                {unmetHardBlocks > 0
+                  ? `Block (${unmetHardBlocks})`
+                  : unmetWarnings > 0
+                    ? `Warn (${unmetWarnings})`
+                    : `${depCount}`}
               </Badge>
             )}
           </div>

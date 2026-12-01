@@ -1,7 +1,11 @@
 // src/Services/Common/Base.ts
 import axios, { type AxiosInstance, type AxiosRequestConfig, type AxiosResponse } from "axios";
 import { sessionUtils } from "@/Utils/sessionUtils";
-import type { ApiResponse, ApiValidationError } from "@/Types/api";
+import type {
+  ApiDependencyConflictError,
+  ApiResponse,
+  ApiValidationError,
+} from "@/Types/api";
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api/v1";
 
@@ -44,6 +48,19 @@ apiClient.interceptors.response.use(
 
     const { status, data } = error.response;
 
+    // Handle 409 Dependency Warning Confirmation Required
+    if (status === 409 && (data?.requiresConfirmation || data?.code === "DEPENDENCY_WARNING_CONFIRMATION_REQUIRED")) {
+      const conflictError: ApiDependencyConflictError = {
+        message: data?.message || "Prasyarat WARNING belum selesai. Konfirmasi diperlukan.",
+        status: 409,
+        code: data?.code || "DEPENDENCY_WARNING_CONFIRMATION_REQUIRED",
+        requiresConfirmation: Boolean(data?.requiresConfirmation ?? true),
+        warnings: Array.isArray(data?.warnings) ? data.warnings : [],
+        isDependencyConflict: true,
+      };
+      return Promise.reject(conflictError);
+    }
+
     // Handle 422 Validation Error
     if (status === 422) {
       const validationErrors: Record<string, string> = {};
@@ -58,10 +75,12 @@ apiClient.interceptors.response.use(
       }
 
       const validationError: ApiValidationError = {
-        message: data?.message || "Data yang dikirimkan tidak valid",
+        message: allErrors[0] || data?.message || "Data yang dikirimkan tidak valid",
         validationErrors,
         allErrors,
         status: 422,
+        code: data?.code,
+        traceId: data?.traceId,
         isValidationError: true,
       };
 

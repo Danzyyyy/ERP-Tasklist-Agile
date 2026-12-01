@@ -19,6 +19,17 @@ import { usePmVerify } from "@/Hooks/usePmVerify";
 import { useTlSignoff } from "@/Hooks/useTlSignoff";
 import useGetEmployees from "@/Hooks/useGetEmployees";
 import useGetTaskDetail from "@/Hooks/useGetTaskDetail";
+import useGetTaskList from "@/Hooks/useGetTaskList";
+import {
+  useAddTaskDependency,
+  useGetTaskDependencies,
+  useRemoveTaskDependency,
+} from "@/Hooks/useTaskDependencies";
+import DependencyGuardModal, {
+  type DependencyConflictItem,
+} from "@/Components/Modals/DependencyGuardModal";
+import type { ApiDependencyConflictError, ApiValidationError } from "@/Types/api";
+import type { DependencyType } from "@/Types/task";
 import { PmChecklistSection } from "@/Components/Shared/PmChecklistSection";
 import { formatDateTime } from "@/Utils/formatters";
 import {
@@ -30,7 +41,7 @@ import {
   isExecutorRole,
   isTaskRework,
 } from "@/Utils/taskUtils";
-import { Check, CheckCircle2, AlertTriangle, RotateCcw, ShieldCheck, UserCheck, ArrowRight, Lock, RefreshCw } from "lucide-react";
+import { Check, CheckCircle2, AlertTriangle, RotateCcw, ShieldCheck, UserCheck, ArrowRight, Lock, RefreshCw, Link2, Trash2, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 export interface TaskDetailModalProps {
@@ -60,6 +71,20 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task: initialTask, 
   const [selectedAssigneeId, setSelectedAssigneeId] = useState<string>(task?.assigneeId || "");
   const [selectedReviewerId, setSelectedReviewerId] = useState<string>(task?.reviewerId || "");
   const [selectedTesterId, setSelectedTesterId] = useState<string>(task?.testerId || "");
+  const [newPrereqId, setNewPrereqId] = useState<string>("");
+  const [newDepType, setNewDepType] = useState<DependencyType>("HARD_BLOCK");
+  const [depGuardState, setDepGuardState] = useState<{
+    mode: "HARD_BLOCK" | "WARNING";
+    items: DependencyConflictItem[];
+    message?: string;
+    chosenId?: string;
+    chosenName?: string;
+  } | null>(null);
+
+  const { data: allProjectTasks = [] } = useGetTaskList();
+  const { data: liveDeps = [] } = useGetTaskDependencies(task?.id, Boolean(task?.id && isOpen));
+  const addDepMutation = useAddTaskDependency(task?.id);
+  const removeDepMutation = useRemoveTaskDependency(task?.id);
 
   // Mutations
   const submitApprovalMutation = useSubmitApproval(task?.id, () => {
@@ -181,8 +206,42 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task: initialTask, 
         assigneeId: chosenId,
         assigneeName: chosenName,
       });
-    } catch {
-      // error handled by mutations
+    } catch (err) {
+      const maybeConflict = err as Partial<ApiDependencyConflictError>;
+      if (maybeConflict?.isDependencyConflict) {
+        setDepGuardState({
+          mode: "WARNING",
+          items: maybeConflict.warnings || [],
+          message: maybeConflict.message,
+          chosenId,
+          chosenName,
+        });
+        return;
+      }
+      const maybeVal = err as Partial<ApiValidationError>;
+      if (maybeVal?.isValidationError && maybeVal.validationErrors?.dependencies) {
+        const depsList = liveDeps.length > 0 ? liveDeps : task.dependencies ?? [];
+        const items: DependencyConflictItem[] = depsList
+          .filter(
+            (d) =>
+              d.dependencyType === "HARD_BLOCK" &&
+              d.prerequisiteTask &&
+              d.prerequisiteTask.status !== "DONE",
+          )
+          .map((d) => ({
+            dependencyId: d.id,
+            prerequisiteTaskId: d.prerequisiteTaskId,
+            taskCode: d.prerequisiteTask?.taskCode || "PRASYARAT",
+            title: d.prerequisiteTask?.title || "Tugas Prasyarat",
+            status: d.prerequisiteTask?.status || "TODO",
+            dependencyType: "HARD_BLOCK",
+          }));
+        setDepGuardState({
+          mode: "HARD_BLOCK",
+          items,
+          message: maybeVal.validationErrors.dependencies,
+        });
+      }
     }
   };
 
@@ -652,7 +711,155 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task: initialTask, 
             </div>
           </Alert>
         )}
+        {/* 7. DEPENDENSI PRASYARAT */}
+        {(() => {
+          const deps = liveDeps.length > 0 ? liveDeps : task.dependencies ?? [];
+          const canManageDeps =
+            ["TECHNICAL_LEAD", "PROJECT_MANAGER"].includes(userRole) &&
+            status !== "DONE" &&
+            status !== "CANCELLED";
+          const candidatePrereqs = allProjectTasks.filter(
+            (t) =>
+              t.id !== task.id &&
+              t.status !== "CANCELLED" &&
+              !deps.some((d) => d.prerequisiteTaskId === t.id),
+          );
+
+          return (
+            <Card size="md" className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <Link2 className="size-3.5 text-primary" />
+                  Dependensi Tugas Prasyarat ({deps.length})
+                </h4>
+                <span className="text-[10px] text-muted-foreground">
+                  HARD_BLOCK memblokir mulai kerja · WARNING meminta konfirmasi
+                </span>
+              </div>
+
+              {deps.length === 0 ? (
+                <p className="text-[11px] text-muted-foreground italic">
+                  Tidak ada tugas prasyarat yang terdaftar.
+                </p>
+              ) : (
+                <div className="space-y-1.5">
+                  {deps.map((dep) => (
+                    <div
+                      key={dep.id}
+                      className="flex items-center justify-between gap-2 p-2 rounded-lg border border-border bg-muted/30 text-xs"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Badge
+                          variant={dep.dependencyType === "HARD_BLOCK" ? "destructive" : "warning"}
+                          size="xs"
+                        >
+                          {dep.dependencyType}
+                        </Badge>
+                        <span className="font-mono text-[11px] font-semibold text-primary shrink-0">
+                          {dep.prerequisiteTask?.taskCode || dep.prerequisiteTaskId.slice(0, 8)}
+                        </span>
+                        <span className="truncate text-foreground font-medium">
+                          {dep.prerequisiteTask?.title || "Tugas Prasyarat"}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {dep.prerequisiteTask?.status && (
+                          <Badge variant={dep.prerequisiteTask.status} size="xs">
+                            {dep.prerequisiteTask.status}
+                          </Badge>
+                        )}
+                        {canManageDeps && (
+                          <Button
+                            type="button"
+                            variant="ghostMuted"
+                            size="iconXs"
+                            disabled={removeDepMutation.isPending}
+                            onClick={() => removeDepMutation.mutate(dep.id)}
+                            aria-label="Hapus dependensi"
+                          >
+                            <Trash2 className="size-3 text-destructive" />
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {canManageDeps && (
+                <div className="grid grid-cols-1 sm:grid-cols-6 gap-2 pt-2 border-t border-border/60 items-end">
+                  <div className="sm:col-span-3">
+                    <Label size="sm">Tambah Prasyarat</Label>
+                    <Select
+                      sizeVariant="sm"
+                      value={newPrereqId}
+                      onChange={(e) => setNewPrereqId(e.target.value)}
+                    >
+                      <option value="">Pilih tugas prasyarat...</option>
+                      {candidatePrereqs.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.taskCode} — {t.title} ({t.status})
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <Label size="sm">Tipe Dependensi</Label>
+                    <Select
+                      sizeVariant="sm"
+                      value={newDepType}
+                      onChange={(e) => setNewDepType(e.target.value as DependencyType)}
+                    >
+                      <option value="HARD_BLOCK">HARD_BLOCK</option>
+                      <option value="WARNING">WARNING</option>
+                    </Select>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={!newPrereqId || addDepMutation.isPending}
+                    loading={addDepMutation.isPending}
+                    onClick={async () => {
+                      if (!newPrereqId) return;
+                      await addDepMutation.mutateAsync({
+                        prerequisiteTaskId: newPrereqId,
+                        dependencyType: newDepType,
+                      });
+                      setNewPrereqId("");
+                    }}
+                  >
+                    <Plus className="size-3 mr-1" />
+                    Tambah
+                  </Button>
+                </div>
+              )}
+            </Card>
+          );
+        })()}
       </div>
+
+      <DependencyGuardModal
+        isOpen={Boolean(depGuardState)}
+        mode={depGuardState?.mode ?? "HARD_BLOCK"}
+        task={task}
+        items={depGuardState?.items ?? []}
+        message={depGuardState?.message}
+        isConfirming={updateStatusMutation.isPending}
+        onClose={() => setDepGuardState(null)}
+        onConfirmWarning={async () => {
+          if (!depGuardState) return;
+          const { chosenId, chosenName } = depGuardState;
+          setDepGuardState(null);
+          await updateStatusMutation.mutateAsync({
+            taskId: task.id,
+            status: "IN_PROGRESS",
+            assigneeId: chosenId ?? task.assigneeId,
+            assigneeName: chosenName ?? task.assigneeName,
+            confirmWarnings: true,
+          });
+        }}
+      />
     </Modal>
   );
 });

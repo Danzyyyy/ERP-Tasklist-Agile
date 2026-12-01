@@ -9,6 +9,7 @@ import TaskModal from "@/Components/Modals/TaskModal";
 import TaskDetailModal from "@/Components/Modals/TaskDetailModal";
 import ReviewModal from "@/Components/Modals/ReviewModal";
 import SignOffModal from "@/Components/Modals/SignOffModal";
+import DependencyGuardModal from "@/Components/Modals/DependencyGuardModal";
 import { Avatar, AvatarFallback } from "@/Components/Elements/Avatar";
 import { Button } from "@/Components/Elements/Button";
 import { Card } from "@/Components/Elements/Card";
@@ -26,10 +27,12 @@ export const KanbanPage: React.FC = () => {
     userRole,
     modules,
     filteredTasks,
+    dependenciesMap,
     columnTasksMap,
     sprintMetrics,
     filters,
     setFilter,
+    isUpdatingStatus,
     canCreateTask,
     refetch,
     draggedTask,
@@ -50,6 +53,9 @@ export const KanbanPage: React.FC = () => {
     setReviewModalState,
     signOffTask,
     setSignOffTask,
+    dependencyGuardState,
+    setDependencyGuardState,
+    handleConfirmDependencyWarning,
   } = useKanbanBoard();
 
   return (
@@ -107,6 +113,7 @@ export const KanbanPage: React.FC = () => {
             <KanbanColumn
               column={col}
               tasks={columnTasksMap[col.id] || []}
+              dependenciesMap={dependenciesMap}
               userRole={userRole}
               draggedFromStatus={draggedTask?.status ?? null}
               onSelectTask={setSelectedTask}
@@ -220,6 +227,16 @@ export const KanbanPage: React.FC = () => {
         isOpen={Boolean(signOffTask)}
         onClose={() => setSignOffTask(null)}
         onSuccess={() => setSignOffTask(null)}
+      />
+      <DependencyGuardModal
+        isOpen={Boolean(dependencyGuardState)}
+        mode={dependencyGuardState?.mode ?? "HARD_BLOCK"}
+        task={dependencyGuardState?.task ?? null}
+        items={dependencyGuardState?.items ?? []}
+        message={dependencyGuardState?.message}
+        isConfirming={isUpdatingStatus}
+        onClose={() => setDependencyGuardState(null)}
+        onConfirmWarning={handleConfirmDependencyWarning}
       />
     </div>
   );

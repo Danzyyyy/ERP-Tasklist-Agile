@@ -5,6 +5,7 @@ import TaskService from "@/Services/TaskService";
 import { TASK_QUERY_KEYS } from "@/Constants/TaskConstant";
 import { PROGRESS_QUERY_KEYS } from "@/Constants/ProgressConstant";
 import { getErrorMessage } from "@/Utils/errorHandler";
+import type { ApiDependencyConflictError, ApiValidationError } from "@/Types/api";
 import type { Task, TaskStatus } from "@/Types/task";
 
 export interface UpdateStatusPayload {
@@ -70,6 +71,16 @@ export const useUpdateTaskStatus = (onSuccess?: () => void) => {
       context?.previousLists?.forEach(([queryKey, data]) => {
         queryClient.setQueryData(queryKey, data);
       });
+      const maybeConflict = error as Partial<ApiDependencyConflictError>;
+      if (maybeConflict?.isDependencyConflict) {
+        // Handled interactively via DependencyGuardModal (409 WARNING)
+        return;
+      }
+      const maybeVal = error as Partial<ApiValidationError>;
+      if (maybeVal?.isValidationError && maybeVal.validationErrors?.dependencies) {
+        // Handled interactively via DependencyGuardModal (422 HARD_BLOCK)
+        return;
+      }
       toast.error(getErrorMessage(error, "Gagal memperbarui status tugas"));
     },
     onSettled: async () => {

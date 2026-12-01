@@ -1,7 +1,7 @@
 // src/Features/Kanban/Components/KanbanColumn.tsx
 import React, { memo, useState } from "react";
 import KanbanCard from "./KanbanCard";
-import type { Task, TaskStatus } from "@/Types/task";
+import type { Task, TaskDependencyItem, TaskStatus } from "@/Types/task";
 import type { UserRole } from "@/Types/auth";
 import type { KanbanColumnDef } from "../Types/KanbanType";
 import { Button } from "@/Components/Elements/Button";
@@ -11,6 +11,7 @@ import { Plus } from "lucide-react";
 export interface KanbanColumnProps {
   column: KanbanColumnDef;
   tasks: Task[];
+  dependenciesMap?: Record<string, TaskDependencyItem[]>;
   userRole?: UserRole | null;
   draggedFromStatus?: TaskStatus | null;
   onSelectTask: (task: Task) => void;
@@ -23,7 +24,7 @@ export interface KanbanColumnProps {
 }
 
 export const KanbanColumn = memo<KanbanColumnProps>(
-  ({ column, tasks, userRole, draggedFromStatus: _draggedFromStatus, onSelectTask, onAdvanceTask, onAssignTask, onDropTask, onDragStartTask, onDragEndTask, onOpenCreateTask }) => {
+  ({ column, tasks, dependenciesMap, userRole, draggedFromStatus: _draggedFromStatus, onSelectTask, onAdvanceTask, onAssignTask, onDropTask, onDragStartTask, onDragEndTask, onOpenCreateTask }) => {
     const [isOver, setIsOver] = useState(false);
 
     const handleDragOver = (e: React.DragEvent) => {
@@ -70,6 +71,7 @@ export const KanbanColumn = memo<KanbanColumnProps>(
               <KanbanCard
                 key={task.id}
                 task={task}
+                dependencies={dependenciesMap?.[task.id]}
                 userRole={userRole}
                 onSelect={onSelectTask}
                 onAdvance={onAdvanceTask}

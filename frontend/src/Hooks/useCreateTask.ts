@@ -1,11 +1,13 @@
 // src/Hooks/useCreateTask.ts
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { addDays, format, subDays } from "date-fns";
 import TaskService from "@/Services/TaskService";
+import DependencyService, { type DependencyType } from "@/Services/DependencyService";
+import { DEPENDENCY_QUERY_KEYS } from "@/Hooks/useTaskDependencies";
 import { TASK_QUERY_KEYS } from "@/Constants/TaskConstant";
 import { PROGRESS_QUERY_KEYS } from "@/Constants/ProgressConstant";
 import {
@@ -17,6 +19,7 @@ import { getErrorMessage } from "@/Utils/errorHandler";
 import type { ApiValidationError } from "@/Types/api";
 import useGetModuleList from "@/Hooks/useGetModuleList";
 import useGetEmployees from "@/Hooks/useGetEmployees";
+import useGetTaskList from "@/Hooks/useGetTaskList";
 
 interface UseCreateTaskOptions {
   defaultModuleId?: string;
@@ -37,6 +40,9 @@ export function useCreateTask({
     error: employeesError,
     refetch: refetchEmployees,
   } = useGetEmployees();
+  const { data: projectTasks = [] } = useGetTaskList();
+  const [prerequisiteTaskId, setPrerequisiteTaskId] = useState<string>("");
+  const [dependencyType, setDependencyType] = useState<DependencyType>("HARD_BLOCK");
 
   const defaultDeadline = useMemo(() => format(addDays(new Date(), 3), "yyyy-MM-dd"), []);
 
@@ -94,6 +100,22 @@ export function useCreateTask({
       if (!response.success && response.status !== "success") {
         throw new Error(response.message || "Gagal membuat tugas");
       }
+
+      if (prerequisiteTaskId && response.data?.id) {
+        try {
+          await DependencyService.create(response.data.id, {
+            prerequisiteTaskId,
+            dependencyType,
+          });
+        } catch (depErr) {
+          toast.warning(
+            getErrorMessage(
+              depErr,
+              "Tugas dibuat, namun gagal menambahkan dependensi prasyarat.",
+            ),
+          );
+        }
+      }
       return response;
     },
     onSuccess: async (response) => {
@@ -101,8 +123,11 @@ export function useCreateTask({
         response.message ||
           "Tugas berhasil dibuat dengan status TODO (fase Disusun) dan menunggu Dual-Approval!",
       );
+      setPrerequisiteTaskId("");
+      setDependencyType("HARD_BLOCK");
       await queryClient.invalidateQueries({ queryKey: TASK_QUERY_KEYS.all });
       await queryClient.invalidateQueries({ queryKey: PROGRESS_QUERY_KEYS.all });
+      await queryClient.invalidateQueries({ queryKey: DEPENDENCY_QUERY_KEYS.all });
       form.reset({
         module_id: defaultModuleId || modules[0]?.id || "",
         feature_id: defaultFeatureId || null,
@@ -184,6 +209,11 @@ export function useCreateTask({
     isLoadingEmployees,
     employeesError,
     refetchEmployees,
+    projectTasks,
+    prerequisiteTaskId,
+    setPrerequisiteTaskId,
+    dependencyType,
+    setDependencyType,
   };
 }
 

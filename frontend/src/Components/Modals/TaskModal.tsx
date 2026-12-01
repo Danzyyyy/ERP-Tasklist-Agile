@@ -32,6 +32,11 @@ export const TaskModal = memo<TaskModalProps>(({ isOpen, onClose, defaultModuleI
     isLoadingEmployees,
     employeesError,
     refetchEmployees,
+    projectTasks,
+    prerequisiteTaskId,
+    setPrerequisiteTaskId,
+    dependencyType,
+    setDependencyType,
     setValue,
     watch,
     incrementManHours,
@@ -286,6 +291,39 @@ export const TaskModal = memo<TaskModalProps>(({ isOpen, onClose, defaultModuleI
               <p className="text-[10px] text-muted-foreground mt-0.5">
                 Daftar pelaksana bersumber langsung dari Modul SDM F-2 (penugasan aktif setelah rilis TL &amp; PM).
               </p>
+            </div>
+
+            {/* Tugas Prasyarat / Dependensi (Opsional) */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div className="sm:col-span-2">
+                <Label>Tugas Prasyarat / Dependensi (Opsional)</Label>
+                <Select
+                  value={prerequisiteTaskId}
+                  onChange={(e) => setPrerequisiteTaskId(e.target.value)}
+                >
+                  <option value="">Tidak ada prasyarat</option>
+                  {projectTasks
+                    .filter((t) => t.status !== "CANCELLED")
+                    .map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.taskCode} — {t.title} ({t.status})
+                      </option>
+                    ))}
+                </Select>
+              </div>
+              <div>
+                <Label>Jenis Blokir</Label>
+                <Select
+                  value={dependencyType}
+                  onChange={(e) =>
+                    setDependencyType(e.target.value as "HARD_BLOCK" | "WARNING")
+                  }
+                  disabled={!prerequisiteTaskId}
+                >
+                  <option value="HARD_BLOCK">HARD_BLOCK</option>
+                  <option value="WARNING">WARNING</option>
+                </Select>
+              </div>
             </div>
 
             {/* Bobot Kompleksitas */}
