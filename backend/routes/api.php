@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\v1\ProgressController;
 use App\Http\Controllers\Api\v1\ReviewController;
 use App\Http\Controllers\Api\v1\TaskController;
 use App\Http\Controllers\Api\v1\TaskDependencyController;
+use App\Http\Controllers\Api\v1\WeeklyCycleController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -60,6 +61,11 @@ Route::prefix('v1')->group(function () {
         Route::patch('/tasks/{taskId}/pm-verify', [ReviewController::class, 'pmVerify']);
         Route::patch('/tasks/{taskId}/tl-signoff', [ReviewController::class, 'tlSignoff']);
         Route::patch('/tasks/{taskId}/sign-off-done', [ReviewController::class, 'tlSignoff']);
+
+        // Weekly Rollover & Active Task Change Log (MoM D-3 Audit Trail)
+        Route::post('/projects/{projectId}/weekly-rollover', [WeeklyCycleController::class, 'rollover']);
+        Route::patch('/tasks/{taskId}/active-change', [WeeklyCycleController::class, 'activeChange']);
+        Route::get('/tasks/{taskId}/change-logs', [WeeklyCycleController::class, 'changeLogs']);
 
         // FTR-K04-07, API-K04-01 & API-K04-02: Deliverable Progress & Project Tasks (E-5, D-3, D-4)
         Route::get('/projects/{projectId}/deliverable-progress', [ProgressController::class, 'getDeliverableProgress']);

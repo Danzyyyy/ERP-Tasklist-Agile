@@ -20,6 +20,7 @@ class Task extends Model
     protected $fillable = [
         'module_id',
         'feature_id',
+        'weekly_cycle_id',
         'task_code',
         'title',
         'description',
@@ -32,6 +33,7 @@ class Task extends Model
         'completed_at',
         'status',
         'is_rework',
+        'rollover_count',
         'is_pm_verified',
         'pm_verified_at',
         'pm_verified_by',
@@ -57,6 +59,7 @@ class Task extends Model
         'started_at' => 'datetime',
         'completed_at' => 'datetime',
         'is_rework' => 'boolean',
+        'rollover_count' => 'integer',
         'is_pm_verified' => 'boolean',
         'pm_verified_at' => 'datetime',
         'is_tl_signed' => 'boolean',
@@ -137,5 +140,15 @@ class Task extends Model
     public function prerequisiteFor(): HasMany
     {
         return $this->hasMany(TaskDependency::class, 'prerequisite_task_id');
+    }
+
+    public function weeklyCycle(): BelongsTo
+    {
+        return $this->belongsTo(WeeklyCycle::class, 'weekly_cycle_id');
+    }
+
+    public function changeLogs(): HasMany
+    {
+        return $this->hasMany(TaskChangeLog::class)->orderBy('created_at', 'desc')->orderBy('id', 'desc');
     }
 }
