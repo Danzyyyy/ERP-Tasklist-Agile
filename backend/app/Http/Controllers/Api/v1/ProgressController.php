@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Module;
 use App\Services\ProgressCalculationService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 
 class ProgressController extends Controller
 {
@@ -15,7 +14,7 @@ class ProgressController extends Controller
     ) {}
 
     /**
-     * Get deliverable progress for a given project (API-K04-01).
+     * Get deliverable progress for a given project (API-K04-01 v1.5).
      * Consumed by E-5, D-3, D-4 modules.
      */
     public function getDeliverableProgress(string $projectId): JsonResponse
@@ -24,7 +23,7 @@ class ProgressController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'projectId' => $projectId,
+            'message' => 'Progres deliverable proyek berhasil dihitung.',
             'data' => $metrics,
         ]);
     }
@@ -35,13 +34,14 @@ class ProgressController extends Controller
     public function getModuleProgress(string $moduleId): JsonResponse
     {
         $module = Module::findOrFail($moduleId);
-        $metrics = $this->progressService->calculateProgress(moduleId: $moduleId);
+        $metrics = $this->progressService->calculateProgress(
+            projectId: $module->project_id,
+            moduleId: $moduleId
+        );
 
         return response()->json([
             'status' => 'success',
-            'moduleId' => $moduleId,
-            'moduleName' => $module->name,
-            'moduleCode' => $module->code,
+            'message' => 'Progres modul berhasil dihitung.',
             'data' => $metrics,
         ]);
     }

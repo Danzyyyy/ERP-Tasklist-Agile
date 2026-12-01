@@ -55,8 +55,9 @@ Route::prefix('v1')->group(function () {
         Route::patch('/tasks/{taskId}/tl-signoff', [ReviewController::class, 'tlSignoff']);
         Route::patch('/tasks/{taskId}/sign-off-done', [ReviewController::class, 'tlSignoff']);
 
-        // FTR-K04-07 & API-K04-01: Deliverable Progress Calculation Engine
+        // FTR-K04-07, API-K04-01 & API-K04-02: Deliverable Progress & Project Tasks (E-5, D-3, D-4)
         Route::get('/projects/{projectId}/deliverable-progress', [ProgressController::class, 'getDeliverableProgress']);
+        Route::get('/projects/{projectId}/tasks', [TaskController::class, 'projectTasks']);
         Route::get('/modules/{moduleId}/progress', [ProgressController::class, 'getModuleProgress']);
 
         // Integrasi Eksternal: Modul E-3 (Execution Readiness - Prioritas P6) & Modul D-1 (Project Intake)

@@ -1,0 +1,44 @@
+{
+  "status": "success",
+  "message": "Daftar tugas proyek berhasil diambil.",
+  "data": [
+    {
+      "taskId": "01924b1e-7f32-7a81-9b12-000000000101",
+      "projectId": "01924b1e-7f32-7a81-9b12-45e8a1234567",
+      "moduleId": "01924b1e-7f32-7a81-9b12-000000000001",
+      "moduleCode": "MOD-E4",
+      "moduleName": "Tasklist dan Eksekusi Agile",
+      "featureId": null,
+      "featureCode": null,
+      "featureName": null,
+      "taskCode": "TSK-001",
+      "title": "Implementasi API Kontrak Tugas",
+      "description": null,
+      "taskType": "DEVELOPMENT",
+      "complexityWeight": "MEDIUM",
+      "estimatedManHours": 8.0,
+      "targetDeadline": "2026-12-05T00:00:00+00:00",
+      "startedAt": null,
+      "completedAt": null,
+      "status": "TODO",
+      "releaseState": "DRAFT",
+      "isRework": false,
+      "assigneeId": null,
+      "assigneeName": null,
+      "reviewerId": null,
+      "reviewerName": null,
+      "testerId": null,
+      "testerName": null,
+      "isPmVerified": false,
+      "isTlSigned": false,
+      "createdAt": "2026-12-01T14:00:00+00:00",
+      "updatedAt": "2026-12-01T14:00:00+00:00"
+    }
+  ],
+  "meta": {
+    "projectId": "01924b1e-7f32-7a81-9b12-45e8a1234567",
+    "total": 1,
+    "page": 1,
+    "limit": 50
+  }
+}

@@ -6,6 +6,7 @@ use App\Enums\TaskStatus;
 use App\Enums\TaskType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreTaskRequest;
+use App\Http\Resources\ProjectTaskResource;
 use App\Models\Module;
 use App\Models\Task;
 use App\Services\ExternalIntegrationService;
@@ -44,6 +45,50 @@ class TaskController extends Controller
         return response()->json([
             'status' => 'success',
             'data' => $tasks,
+        ]);
+    }
+
+    /**
+     * API-K04-02: Get project tasks in canonical camelCase v1.5 format (for D-4 / downstream).
+     */
+    public function projectTasks(Request $request, string $projectId): JsonResponse
+    {
+        $query = Task::with(['module', 'feature', 'approvals'])
+            ->whereHas('module', fn ($q) => $q->where('project_id', $projectId));
+
+        if ($request->filled('status')) {
+            $query->where('status', strtoupper((string) $request->input('status')));
+        }
+
+        $taskType = $request->input('taskType') ?? $request->input('task_type');
+        if (!empty($taskType)) {
+            $query->where('task_type', strtoupper((string) $taskType));
+        }
+
+        $moduleId = $request->input('moduleId') ?? $request->input('module_id');
+        if (!empty($moduleId)) {
+            $query->where('module_id', $moduleId);
+        }
+
+        $page = max(1, (int) $request->input('page', 1));
+        $limit = min(100, max(1, (int) $request->input('limit', 50)));
+
+        $total = (clone $query)->count();
+        $tasks = $query->orderBy('created_at', 'desc')
+            ->skip(($page - 1) * $limit)
+            ->take($limit)
+            ->get();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Daftar tugas proyek berhasil diambil.',
+            'data' => ProjectTaskResource::collection($tasks)->resolve(),
+            'meta' => [
+                'projectId' => $projectId,
+                'total' => $total,
+                'page' => $page,
+                'limit' => $limit,
+            ],
         ]);
     }
 
