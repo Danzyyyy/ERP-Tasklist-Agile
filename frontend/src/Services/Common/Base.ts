@@ -3,7 +3,7 @@ import axios, { type AxiosInstance, type AxiosRequestConfig, type AxiosResponse 
 import { sessionUtils } from "@/Utils/sessionUtils";
 import type { ApiResponse, ApiValidationError } from "@/Types/api";
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://168.110.206.131:8000/api/v1";
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api/v1";
 
 export const apiClient: AxiosInstance = axios.create({
   baseURL: BASE_URL,
