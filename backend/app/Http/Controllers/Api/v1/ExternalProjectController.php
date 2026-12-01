@@ -42,6 +42,24 @@ class ExternalProjectController extends Controller
 
         return response()->json([
             'status' => $result['success'] ? 'success' : 'error',
+            'code' => $result['code'] ?? null,
+            'projectId' => $projectId,
+            'data' => $result['data'] ?? null,
+            'message' => $result['message'] ?? null,
+        ], $result['status'] ?? 200);
+    }
+
+    /**
+     * Get latest approved baseline planning references from Modul E-3.
+     * Endpoint: GET /api/v1/projects/{projectId}/planning-references
+     */
+    public function planningReferences(Request $request, string $projectId): JsonResponse
+    {
+        $result = $this->integrationService->getE3PlanningReferences($projectId, $request->bearerToken());
+
+        return response()->json([
+            'status' => $result['success'] ? 'success' : 'error',
+            'code' => $result['code'] ?? null,
             'projectId' => $projectId,
             'data' => $result['data'] ?? null,
             'message' => $result['message'] ?? null,
@@ -59,6 +77,7 @@ class ExternalProjectController extends Controller
 
         return response()->json([
             'status' => $result['success'] ? 'success' : 'error',
+            'code' => $result['code'] ?? null,
             'projectId' => $projectId,
             'data' => $result['data'] ?? null,
             'message' => $result['message'] ?? null,

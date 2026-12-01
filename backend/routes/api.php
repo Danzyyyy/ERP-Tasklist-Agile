@@ -36,6 +36,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/modules', [ModuleController::class, 'index']);
         Route::post('/modules', [ModuleController::class, 'store']);
         Route::post('/modules/{moduleId}/features', [ModuleController::class, 'storeFeature']);
+        Route::post('/projects/{projectId}/modules/seed-from-baseline', [ModuleController::class, 'seedFromBaseline']);
 
         // Task Management & Hierarchy Tree
         Route::get('/tasks', [TaskController::class, 'index']);
@@ -72,9 +73,10 @@ Route::prefix('v1')->group(function () {
         Route::get('/projects/{projectId}/tasks', [TaskController::class, 'projectTasks']);
         Route::get('/modules/{moduleId}/progress', [ProgressController::class, 'getModuleProgress']);
 
-        // Integrasi Eksternal: Modul E-3 (Execution Readiness - Prioritas P6) & Modul D-1 (Project Intake)
+        // Integrasi Eksternal: Modul E-3 (Execution Readiness & Planning References) & Modul D-1 (Project Intake)
         Route::get('/projects', [ExternalProjectController::class, 'projectsIndex']);
         Route::get('/projects/{projectId}/execution-readiness', [ExternalProjectController::class, 'executionReadiness']);
+        Route::get('/projects/{projectId}/planning-references', [ExternalProjectController::class, 'planningReferences']);
         Route::get('/projects/{projectId}', [ExternalProjectController::class, 'projectIntake']);
         Route::get('/projects/{projectId}/guard', [ExternalProjectController::class, 'projectGuard']);
     });

@@ -455,7 +455,73 @@ class ExternalIntegrationService
             return [
                 'success' => false,
                 'status' => 503,
+                'code' => 'UPSTREAM_UNAVAILABLE',
                 'message' => 'Layanan Modul E-3 (Execution Readiness) tidak dapat dihubungi atau timeout.',
+            ];
+        }
+    }
+
+    /**
+     * Get latest approved baseline planning references from Modul E-3
+     * (GET /api/v1/projects/{projectId}/planning-references).
+     * Fail-closed: returns 503 UPSTREAM_UNAVAILABLE if E-3 is unreachable or returns 5xx.
+     */
+    public function getE3PlanningReferences(string $projectId, ?string $token = null): array
+    {
+        $e3Token = ($token && !str_starts_with($token, 'mock_'))
+            ? $token
+            : config('services.e3.token', 'mock_tl');
+
+        try {
+            $request = Http::timeout(3)->acceptJson();
+            if ($e3Token) {
+                $request = $request->withToken($e3Token);
+            }
+
+            $response = $request->get("{$this->e3BaseUrl}/projects/{$projectId}/planning-references");
+
+            if ($response->successful()) {
+                return [
+                    'success' => true,
+                    'status' => 200,
+                    'data' => $response->json(),
+                ];
+            }
+
+            if ($response->status() === 403) {
+                return [
+                    'success' => false,
+                    'status' => 403,
+                    'code' => 'E3_ROLE_UNVERIFIED',
+                    'message' => 'Akses ke Modul E-3 belum terverifikasi untuk peran saat ini.',
+                    'details' => $response->json(),
+                ];
+            }
+
+            if ($response->serverError()) {
+                return [
+                    'success' => false,
+                    'status' => 503,
+                    'code' => 'UPSTREAM_UNAVAILABLE',
+                    'message' => 'Layanan Modul E-3 (Planning References) mengalami gangguan (5xx).',
+                ];
+            }
+
+            return [
+                'success' => false,
+                'status' => $response->status(),
+                'code' => $response->json('code') ?? 'PLANNING_REFERENCES_NOT_FOUND',
+                'message' => $response->json('message') ?? 'Referensi perencanaan tidak ditemukan pada Modul E-3.',
+                'details' => $response->json(),
+            ];
+        } catch (\Throwable $e) {
+            Log::warning("[E-3 Integration] Planning references lookup failed: " . $e->getMessage());
+
+            return [
+                'success' => false,
+                'status' => 503,
+                'code' => 'UPSTREAM_UNAVAILABLE',
+                'message' => 'Layanan Modul E-3 (Planning References) tidak dapat dihubungi atau timeout.',
             ];
         }
     }

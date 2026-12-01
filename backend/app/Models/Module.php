@@ -13,6 +13,9 @@ class Module extends Model
 
     protected $fillable = [
         'project_id',
+        'baseline_id',
+        'baseline_item_id',
+        'baseline_item_type',
         'code',
         'name',
         'description',
