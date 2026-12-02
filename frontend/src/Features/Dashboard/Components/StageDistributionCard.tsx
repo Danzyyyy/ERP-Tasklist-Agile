@@ -13,34 +13,29 @@ export interface StageDistributionCardProps {
 
 const STAGE_ITEMS = [
   {
-    status: "DRAFT",
-    label: "Draft (Menunggu Approval)",
+    status: "TODO",
+    label: "Belum Dikerjakan (TODO)",
     color: "bg-muted-foreground/60",
   },
   {
-    status: "RELEASED",
-    label: "Released (Siap Kerja)",
-    color: "bg-purple-subtle-foreground",
-  },
-  {
-    status: "DEVELOPMENT",
-    label: "In Development",
+    status: "IN_PROGRESS",
+    label: "Dikerjakan (IN_PROGRESS)",
     color: "bg-primary",
   },
   {
-    status: "CODE_REVIEW",
-    label: "Code Review",
+    status: "IN_REVIEW",
+    label: "Ditinjau (IN_REVIEW)",
     color: "bg-purple-subtle-foreground",
   },
   {
-    status: "TESTING",
-    label: "QA Testing",
-    color: "bg-cyan-subtle-foreground",
+    status: "DONE",
+    label: "Selesai (DONE)",
+    color: "bg-success",
   },
   {
-    status: "DONE",
-    label: "Definition of Done",
-    color: "bg-success",
+    status: "CANCELLED",
+    label: "Dibatalkan (CANCELLED)",
+    color: "bg-destructive",
   },
 ] as const;
 
@@ -51,7 +46,7 @@ export const StageDistributionCard = memo<StageDistributionCardProps>(
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-xs font-bold text-foreground flex items-center gap-1.5">
             <Kanban className="size-4 text-primary" />
-            <span>Distribusi Tahapan Sprint</span>
+            <span>Distribusi 4 Tahap Sprint</span>
           </h3>
           <Button type="button" variant="link" onClick={onGoToKanban}>
             Lihat Papan &rarr;
@@ -89,7 +84,7 @@ export function StageDistributionCardSkeleton() {
         <Skeleton className="h-3.5 w-20" />
       </div>
       <div className="space-y-2">
-        {Array.from({ length: 6 }).map((_, idx) => (
+        {Array.from({ length: 5 }).map((_, idx) => (
           <div
             key={idx}
             className="flex items-center justify-between p-2 rounded-lg bg-muted/50 border border-border"
@@ -107,4 +102,3 @@ export function StageDistributionCardSkeleton() {
 }
 
 export default StageDistributionCard;
-

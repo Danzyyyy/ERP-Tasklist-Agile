@@ -11,11 +11,19 @@ export interface TaskRatioBannerProps {
   progressPercentage: number;
   completedTasks?: number;
   totalTasks?: number;
+  cancelledTasks?: number;
   onRefresh?: () => void;
 }
 
 export const TaskRatioBanner = memo<TaskRatioBannerProps>(
-  ({ doneHours, totalEstimatedHours, progressPercentage, completedTasks = 0, totalTasks = 0 }) => {
+  ({
+    doneHours,
+    totalEstimatedHours,
+    progressPercentage,
+    completedTasks = 0,
+    totalTasks = 0,
+    cancelledTasks = 0,
+  }) => {
     const percent = formatPercent(progressPercentage);
     const doneH = formatManHours(doneHours);
     const totalH = formatManHours(totalEstimatedHours);
@@ -28,12 +36,12 @@ export const TaskRatioBanner = memo<TaskRatioBannerProps>(
               PROGRES DELIVERABLE PROYEK
             </span>
             <Badge variant="primary" size="sm">
-              AKTIF
+              API-K04-01
             </Badge>
           </div>
 
           <div className="text-2xl font-black text-primary font-mono sm:text-right">
-            {percent}%
+            {percent}
           </div>
         </div>
 
@@ -44,8 +52,13 @@ export const TaskRatioBanner = memo<TaskRatioBannerProps>(
         {/* Progress Bar & Subtitle */}
         <div className="space-y-1.5">
           <Progress value={progressPercentage} height="h-2" tone="primary" animatedShine={false} />
-          <div className="text-right text-xs text-muted-foreground font-medium">
-            {completedTasks} / {totalTasks} tugas Done
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground font-medium">
+            <span>
+              Dibatalkan (di luar denominator): <b>{cancelledTasks}</b>
+            </span>
+            <span>
+              {completedTasks} / {totalTasks} tugas selesai
+            </span>
           </div>
         </div>
       </Card>

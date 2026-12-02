@@ -1,5 +1,6 @@
 // src/Features/Kanban/Hooks/useKanbanBoard.ts
 import { useState, useMemo } from "react";
+import { useQueries } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useGetTaskList } from "@/Hooks/useGetTaskList";
 import { useUpdateTaskStatus } from "@/Hooks/useUpdateTaskStatus";
@@ -7,14 +8,20 @@ import useAssignTask from "@/Features/Tasks/Hooks/useAssignTask";
 import useGetModuleList from "@/Hooks/useGetModuleList";
 import { useFilterParams } from "@/Hooks/useFilterParams";
 import { useAuth } from "@/Hooks/useAuth";
+import DependencyService from "@/Services/DependencyService";
+import { DEPENDENCY_QUERY_KEYS } from "@/Hooks/useTaskDependencies";
 import {
   canCreateTaskRole,
   canRoleDragKanbanCard,
   canRolePerformKanbanTransition,
   canTransitionKanbanStatus,
+  getExpectedReviewStages,
+  getReleaseState,
   getTransitionRejectionReason,
 } from "@/Utils/taskUtils";
-import type { ReviewResult, ReviewType, Task, TaskStatus } from "@/Types/task";
+import type { DependencyConflictItem } from "@/Components/Modals/DependencyGuardModal";
+import type { ApiDependencyConflictError, ApiValidationError } from "@/Types/api";
+import type { ReviewResult, ReviewType, Task, TaskDependencyItem, TaskStatus } from "@/Types/task";
 
 export interface KanbanAssigneeModalState {
   task: Task;
@@ -27,16 +34,26 @@ export interface KanbanReviewModalState {
   initialResult?: ReviewResult;
 }
 
+export interface DependencyGuardState {
+  mode: "HARD_BLOCK" | "WARNING";
+  task: Task;
+  items: DependencyConflictItem[];
+  message?: string;
+  pendingAssigneeId?: string | null;
+  pendingAssigneeName?: string | null;
+}
+
 export function useKanbanBoard() {
   const { role } = useAuth();
-  const { data: tasks = [], isLoading, refetch } = useGetTaskList();
+  const { data: tasks = [], isLoading, isError, error, refetch } = useGetTaskList();
   const { data: modules = [] } = useGetModuleList();
-  const { mutate: updateStatus, isPending: isUpdatingStatus } = useUpdateTaskStatus();
+  const { mutateAsync: updateStatusAsync, isPending: isUpdatingStatus } = useUpdateTaskStatus();
   const { mutate: assignTask } = useAssignTask();
 
   const { filters, setFilter } = useFilterParams<{
     module_id: string;
     assignee_id: string;
+    complexity: string;
     search: string;
   }>();
 
@@ -49,22 +66,31 @@ export function useKanbanBoard() {
   );
   const [reviewModalState, setReviewModalState] = useState<KanbanReviewModalState | null>(null);
   const [signOffTask, setSignOffTask] = useState<Task | null>(null);
+  const [dependencyGuardState, setDependencyGuardState] = useState<DependencyGuardState | null>(
+    null,
+  );
 
   const canCreateTask = canCreateTaskRole(role);
 
-  // Filter tasks for board
+  // Filter tasks for 4-column board (exclude CANCELLED tasks)
   const filteredTasks = useMemo(() => {
     return tasks.filter((t) => {
-      // Hide DRAFT from Kanban board (must be RELEASED first)
-      if (t.status === "DRAFT") return false;
+      if (t.status === "CANCELLED") return false;
 
-      if (filters.module_id && filters.module_id !== "ALL" && t.module_id !== filters.module_id) {
+      if (filters.module_id && filters.module_id !== "ALL" && t.moduleId !== filters.module_id) {
         return false;
       }
       if (
         filters.assignee_id &&
         filters.assignee_id !== "ALL" &&
-        t.assignee_id !== filters.assignee_id
+        t.assigneeId !== filters.assignee_id
+      ) {
+        return false;
+      }
+      if (
+        filters.complexity &&
+        filters.complexity !== "ALL" &&
+        t.complexityWeight !== filters.complexity
       ) {
         return false;
       }
@@ -72,16 +98,42 @@ export function useKanbanBoard() {
         const query = filters.search.toLowerCase();
         return (
           t.title.toLowerCase().includes(query) ||
-          t.task_code.toLowerCase().includes(query) ||
-          (t.assignee_name && t.assignee_name.toLowerCase().includes(query))
+          t.taskCode.toLowerCase().includes(query) ||
+          (t.assigneeName && t.assigneeName.toLowerCase().includes(query))
         );
       }
       return true;
     });
   }, [tasks, filters]);
 
+  // Query dependencies per task so KanbanCard badges and transition guards have live info
+  const dependencyQueries = useQueries({
+    queries: filteredTasks.map((t) => ({
+      queryKey: DEPENDENCY_QUERY_KEYS.byTask(t.id),
+      queryFn: async () => {
+        const res = await DependencyService.getAll(t.id);
+        return res.data || [];
+      },
+      staleTime: 1000 * 30,
+      enabled: Boolean(t.id),
+    })),
+  });
+
+  const dependenciesMap = useMemo(() => {
+    const map: Record<string, TaskDependencyItem[]> = {};
+    filteredTasks.forEach((t, idx) => {
+      const data = dependencyQueries[idx]?.data;
+      if (data) {
+        map[t.id] = data;
+      } else if (t.dependencies) {
+        map[t.id] = t.dependencies;
+      }
+    });
+    return map;
+  }, [filteredTasks, dependencyQueries]);
+
   const handleDragStartTask = (task: Task) => {
-    if (!canRoleDragKanbanCard(role, task.status)) return;
+    if (!canRoleDragKanbanCard(role, task.status, task)) return;
     setDraggedTask(task);
   };
 
@@ -98,71 +150,141 @@ export function useKanbanBoard() {
   };
 
   const openAssignModal = (task: Task) => {
-    if (task.status === "DONE") {
-      toast.error("Tugas yang telah berstatus DONE tidak dapat diubah pelaksananya (PIC).");
+    if (task.status === "DONE" || task.status === "CANCELLED") {
+      toast.error("Tugas yang telah berstatus DONE/CANCELLED tidak dapat diubah pelaksananya (PIC).");
       return;
     }
-    if (task.status === "DRAFT") {
-      toast.error("Tugas berstatus DRAFT belum dapat ditugaskan ke pengembang sebelum disetujui rilis.");
+    if (task.status === "TODO" && getReleaseState(task) !== "RELEASED") {
+      toast.error("Tugas masih pada fase Disusun (belum lolos Dual-Approval rilis TL & PM).");
       return;
     }
     if (role === "TESTER") {
-      toast.error("Akses ditolak. Peran Tester tidak berwenang menugaskan pengembang pada tugas.");
+      toast.error("Akses ditolak. Peran Tester tidak berwenang menugaskan pelaksana pada tugas.");
       return;
     }
     setAssigneeModalState({ task, mode: "ASSIGN_ONLY" });
   };
 
-  // Handle stage transitions with strict Finite State Machine + RBAC guard
+  const executeStatusUpdate = async (
+    task: Task,
+    targetStatus: TaskStatus,
+    assigneeId?: string | null,
+    assigneeName?: string | null,
+    confirmWarnings = false,
+  ) => {
+    try {
+      await updateStatusAsync({
+        taskId: task.id,
+        status: targetStatus,
+        assigneeId: assigneeId ?? task.assigneeId,
+        assigneeName: assigneeName ?? task.assigneeName,
+        confirmWarnings,
+      });
+    } catch (err) {
+      const maybeConflict = err as Partial<ApiDependencyConflictError>;
+      if (maybeConflict?.isDependencyConflict) {
+        setDependencyGuardState({
+          mode: "WARNING",
+          task,
+          items: maybeConflict.warnings || [],
+          message: maybeConflict.message,
+          pendingAssigneeId: assigneeId ?? task.assigneeId,
+          pendingAssigneeName: assigneeName ?? task.assigneeName,
+        });
+        return;
+      }
+
+      const maybeVal = err as Partial<ApiValidationError>;
+      if (maybeVal?.isValidationError && maybeVal.validationErrors?.dependencies) {
+        const taskDeps = dependenciesMap[task.id] || [];
+        const unmetHardBlocks: DependencyConflictItem[] = taskDeps
+          .filter(
+            (d) =>
+              d.dependencyType === "HARD_BLOCK" &&
+              d.prerequisiteTask &&
+              d.prerequisiteTask.status !== "DONE",
+          )
+          .map((d) => ({
+            dependencyId: d.id,
+            prerequisiteTaskId: d.prerequisiteTaskId,
+            taskCode: d.prerequisiteTask?.taskCode || "PRASYARAT",
+            title: d.prerequisiteTask?.title || "Tugas Prasyarat",
+            status: d.prerequisiteTask?.status || "TODO",
+            dependencyType: "HARD_BLOCK",
+          }));
+
+        setDependencyGuardState({
+          mode: "HARD_BLOCK",
+          task,
+          items: unmetHardBlocks,
+          message: maybeVal.validationErrors.dependencies,
+        });
+      }
+    }
+  };
+
+  // Handle stage transitions with strict 4-status Finite State Machine + RBAC guard
   const handleTransition = (task: Task, targetStatus: TaskStatus) => {
     if (task.status === targetStatus) return;
 
     if (
       !canTransitionKanbanStatus(task.status, targetStatus) ||
-      !canRolePerformKanbanTransition(role, task.status, targetStatus)
+      !canRolePerformKanbanTransition(role, task.status, targetStatus, task)
     ) {
-      toast.error(getTransitionRejectionReason(task.status, targetStatus, role));
+      toast.error(getTransitionRejectionReason(task.status, targetStatus, role, task));
       return;
     }
 
-    // REQ-03: Code Review -> Testing MUST go through ReviewModal (PASSED) for audit trail
-    if (task.status === "CODE_REVIEW" && targetStatus === "TESTING") {
-      openReviewModal(task, "CODE_REVIEW", "PASSED");
+    // Backward move from IN_REVIEW -> IN_PROGRESS MUST trigger Rework ReviewModal (REJECTED)
+    if (task.status === "IN_REVIEW" && targetStatus === "IN_PROGRESS") {
+      const stages = getExpectedReviewStages(task.taskType);
+      openReviewModal(task, stages[0], "REJECTED");
       return;
     }
 
-    // REQ-03: Backward move from Code Review or Testing -> Development MUST trigger Rework ReviewModal (REJECTED)
-    if (
-      (task.status === "CODE_REVIEW" || task.status === "TESTING") &&
-      targetStatus === "DEVELOPMENT"
-    ) {
-      openReviewModal(
-        task,
-        task.status === "TESTING" ? "TESTING" : "CODE_REVIEW",
-        "REJECTED",
-      );
-      return;
+    // Moving TODO (Released) -> IN_PROGRESS: check unmet HARD_BLOCK dependencies first, then assignee
+    if (targetStatus === "IN_PROGRESS") {
+      const taskDeps = dependenciesMap[task.id] || [];
+      const unmetHardBlocks: DependencyConflictItem[] = taskDeps
+        .filter(
+          (d) =>
+            d.dependencyType === "HARD_BLOCK" &&
+            d.prerequisiteTask &&
+            d.prerequisiteTask.status !== "DONE",
+        )
+        .map((d) => ({
+          dependencyId: d.id,
+          prerequisiteTaskId: d.prerequisiteTaskId,
+          taskCode: d.prerequisiteTask?.taskCode || "PRASYARAT",
+          title: d.prerequisiteTask?.title || "Tugas Prasyarat",
+          status: d.prerequisiteTask?.status || "TODO",
+          dependencyType: "HARD_BLOCK",
+        }));
+
+      if (unmetHardBlocks.length > 0) {
+        const codes = unmetHardBlocks.map((b) => b.taskCode).join(", ");
+        setDependencyGuardState({
+          mode: "HARD_BLOCK",
+          task,
+          items: unmetHardBlocks,
+          message: `Tugas belum dapat dimulai karena prasyarat HARD_BLOCK belum DONE: ${codes}.`,
+        });
+        return;
+      }
+
+      if (!task.assigneeId) {
+        setAssigneeModalState({ task, mode: "TRANSITION" });
+        return;
+      }
     }
 
-    // REQ-04: Moving RELEASED -> DEVELOPMENT requires an assignee
-    if (targetStatus === "DEVELOPMENT" && !task.assignee_id) {
-      setAssigneeModalState({ task, mode: "TRANSITION" });
-      return;
-    }
-
-    // REQ-05: Two-Gate DoD: Moving TESTING -> DONE requires PM verify + TL signoff modal
+    // Two-Gate DoD: Moving IN_REVIEW -> DONE requires PM verify + TL signoff modal
     if (targetStatus === "DONE") {
       setSignOffTask(task);
       return;
     }
 
-    // Remaining valid direct transition (e.g., RELEASED with assignee -> DEVELOPMENT, DEVELOPMENT -> CODE_REVIEW)
-    updateStatus({
-      taskId: task.id,
-      status: targetStatus,
-      assigneeId: task.assignee_id,
-      assigneeName: task.assignee_name,
-    });
+    void executeStatusUpdate(task, targetStatus);
   };
 
   const handleAssigneeConfirm = (assigneeId: string, assigneeName: string) => {
@@ -176,14 +298,16 @@ export function useKanbanBoard() {
         assigneeName,
       });
     } else {
-      updateStatus({
-        taskId: task.id,
-        status: "DEVELOPMENT",
-        assigneeId,
-        assigneeName,
-      });
+      void executeStatusUpdate(task, "IN_PROGRESS", assigneeId, assigneeName, false);
     }
     setAssigneeModalState(null);
+  };
+
+  const handleConfirmDependencyWarning = async () => {
+    if (!dependencyGuardState || dependencyGuardState.mode !== "WARNING") return;
+    const { task, pendingAssigneeId, pendingAssigneeName } = dependencyGuardState;
+    setDependencyGuardState(null);
+    await executeStatusUpdate(task, "IN_PROGRESS", pendingAssigneeId, pendingAssigneeName, true);
   };
 
   const handleDropTask = (taskId: string, targetStatus: TaskStatus) => {
@@ -194,13 +318,12 @@ export function useKanbanBoard() {
     handleTransition(task, targetStatus);
   };
 
-  // Group tasks by column status
+  // Group tasks by 4 column statuses
   const columnTasksMap = useMemo(() => {
     const map: Record<string, Task[]> = {
-      RELEASED: [],
-      DEVELOPMENT: [],
-      CODE_REVIEW: [],
-      TESTING: [],
+      TODO: [],
+      IN_PROGRESS: [],
+      IN_REVIEW: [],
       DONE: [],
     };
     filteredTasks.forEach((t) => {
@@ -219,12 +342,12 @@ export function useKanbanBoard() {
     let overdueCount = 0;
 
     filteredTasks.forEach((t) => {
-      if (t.status === "DEVELOPMENT" || t.status === "CODE_REVIEW") {
+      if (t.status === "IN_PROGRESS" || t.status === "IN_REVIEW") {
         inProgressCount++;
       } else if (t.status === "DONE") {
         doneCount++;
       }
-      if (t.target_deadline && t.status !== "DONE" && new Date(t.target_deadline).getTime() < now) {
+      if (t.targetDeadline && t.status !== "DONE" && new Date(t.targetDeadline).getTime() < now) {
         overdueCount++;
       }
     });
@@ -242,15 +365,17 @@ export function useKanbanBoard() {
     tasks,
     modules,
     filteredTasks,
+    dependenciesMap,
     columnTasksMap,
     sprintMetrics,
     filters,
     setFilter,
     isLoading,
+    isError,
+    error,
     isUpdatingStatus,
     canCreateTask,
     refetch,
-    // Drag & Transitions
     draggedTask,
     handleDragStartTask,
     handleDragEndTask,
@@ -259,7 +384,6 @@ export function useKanbanBoard() {
     handleAssigneeConfirm,
     openAssignModal,
     openReviewModal,
-    // Modals
     selectedTask,
     setSelectedTask,
     isTaskModalOpen,
@@ -270,6 +394,9 @@ export function useKanbanBoard() {
     setReviewModalState,
     signOffTask,
     setSignOffTask,
+    dependencyGuardState,
+    setDependencyGuardState,
+    handleConfirmDependencyWarning,
   };
 }
 

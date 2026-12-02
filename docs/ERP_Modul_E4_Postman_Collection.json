@@ -88,11 +88,11 @@
               { "key": "Authorization", "value": "Bearer {{token_tl}}" }
             ],
             "url": {
-              "raw": "{{baseUrl}}/modules?project_id=PROJ-ERP-01",
+              "raw": "{{baseUrl}}/modules?project_id=01924b1e-7f32-7a81-9b12-45e8a1234567",
               "host": ["{{baseUrl}}"],
               "path": ["modules"],
               "query": [
-                { "key": "project_id", "value": "PROJ-ERP-01" }
+                { "key": "project_id", "value": "01924b1e-7f32-7a81-9b12-45e8a1234567" }
               ]
             }
           }
@@ -108,7 +108,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"project_id\": \"PROJ-ERP-01\",\n  \"code\": \"MOD-HR-02\",\n  \"name\": \"Payroll & Compensation\",\n  \"description\": \"Penggajian dan tunjangan karyawan\"\n}"
+              "raw": "{\n  \"project_id\": \"01924b1e-7f32-7a81-9b12-45e8a1234567\",\n  \"code\": \"MOD-HR-02\",\n  \"name\": \"Payroll & Compensation\",\n  \"description\": \"Penggajian dan tunjangan karyawan\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/modules",
@@ -169,11 +169,11 @@
               { "key": "Authorization", "value": "Bearer {{token_dev}}" }
             ],
             "url": {
-              "raw": "{{baseUrl}}/tasks/hierarchy?project_id=PROJ-ERP-01",
+              "raw": "{{baseUrl}}/tasks/hierarchy?project_id=01924b1e-7f32-7a81-9b12-45e8a1234567",
               "host": ["{{baseUrl}}"],
               "path": ["tasks", "hierarchy"],
               "query": [
-                { "key": "project_id", "value": "PROJ-ERP-01" }
+                { "key": "project_id", "value": "01924b1e-7f32-7a81-9b12-45e8a1234567" }
               ]
             }
           }
@@ -407,9 +407,9 @@
               { "key": "Authorization", "value": "Bearer {{token_tl}}" }
             ],
             "url": {
-              "raw": "{{baseUrl}}/projects/PROJ-ERP-01/deliverable-progress",
+              "raw": "{{baseUrl}}/projects/01924b1e-7f32-7a81-9b12-45e8a1234567/deliverable-progress",
               "host": ["{{baseUrl}}"],
-              "path": ["projects", "PROJ-ERP-01", "deliverable-progress"]
+              "path": ["projects", "01924b1e-7f32-7a81-9b12-45e8a1234567", "deliverable-progress"]
             }
           }
         },

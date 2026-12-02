@@ -11,8 +11,18 @@ import type { Task } from "@/Types/task";
 
 export function useTasklist() {
   const { role } = useAuth();
-  const { data: hierarchy = [], isLoading: isHierarchyLoading, refetch: refetchHierarchy } = useGetTaskHierarchy();
-  const { data: deliverableMetrics = DEFAULT_DELIVERABLE_METRICS, isLoading: isMetricsLoading, refetch: refetchMetrics } = useGetDeliverableProgress();
+  const {
+    data: hierarchy = [],
+    isLoading: isHierarchyLoading,
+    error: hierarchyError,
+    refetch: refetchHierarchy,
+  } = useGetTaskHierarchy();
+  const {
+    data: deliverableMetrics = DEFAULT_DELIVERABLE_METRICS,
+    isLoading: isMetricsLoading,
+    error: metricsError,
+    refetch: refetchMetrics,
+  } = useGetDeliverableProgress();
   const { seed, seeding } = useSeedDemoData();
   const { filters, setFilter } = useFilterParams<{
     module_id: string;
@@ -22,6 +32,7 @@ export function useTasklist() {
   }>();
 
   const isLoading = isHierarchyLoading || isMetricsLoading;
+  const error = hierarchyError || metricsError;
 
   const canManageHierarchy = canManageHierarchyRole(role);
   const canCreateTask = canCreateTaskRole(role);
@@ -69,7 +80,7 @@ export function useTasklist() {
           if (
             searchLower &&
             !t.title.toLowerCase().includes(searchLower) &&
-            !t.task_code.toLowerCase().includes(searchLower)
+            !t.taskCode.toLowerCase().includes(searchLower)
           ) {
             return;
           }
@@ -102,7 +113,7 @@ export function useTasklist() {
               if (
                 searchLower &&
                 !t.title.toLowerCase().includes(searchLower) &&
-                !t.task_code.toLowerCase().includes(searchLower)
+                !t.taskCode.toLowerCase().includes(searchLower)
               ) {
                 return;
               }
@@ -122,6 +133,7 @@ export function useTasklist() {
     return {
       totalTasksCount: deliverableMetrics.totalTasks,
       doneTasksCount: deliverableMetrics.completedTasks,
+      cancelledTasksCount: deliverableMetrics.cancelledTasks,
       totalEstimatedHours: deliverableMetrics.totalEstimatedManHours,
       doneHours: deliverableMetrics.completedManHours,
       progressPercentage: deliverableMetrics.progressPercentage,
@@ -147,6 +159,7 @@ export function useTasklist() {
     treeItems,
     deliverableStats,
     isLoading,
+    error,
     refetch: handleRefetch,
     seed,
     seeding,

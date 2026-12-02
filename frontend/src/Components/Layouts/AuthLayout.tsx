@@ -3,11 +3,10 @@ import React, { memo } from "react";
 import { Outlet } from "react-router-dom";
 
 const AGILE_STAGE_BARS = [
-  { label: "RELEASED", heightClass: "h-7", barClass: "bg-[#4338CA]", active: false },
-  { label: "DEV", heightClass: "h-11", barClass: "bg-[#4F46E5]", active: false },
-  { label: "REVIEW", heightClass: "h-8", barClass: "bg-[#4338CA]", active: false },
-  { label: "TESTING", heightClass: "h-14", barClass: "bg-[#818CF8]", active: true },
-  { label: "DONE", heightClass: "h-10", barClass: "bg-[#4F46E5]", active: false },
+  { label: "TODO", heightClass: "h-7", barClass: "bg-[#4338CA]", active: false },
+  { label: "DIKERJAKAN", heightClass: "h-11", barClass: "bg-[#4F46E5]", active: false },
+  { label: "DITINJAU", heightClass: "h-14", barClass: "bg-[#818CF8]", active: true },
+  { label: "SELESAI", heightClass: "h-10", barClass: "bg-[#4F46E5]", active: false },
 ] as const;
 
 export const AuthLayout = memo(() => {
@@ -67,11 +66,11 @@ export const AuthLayout = memo(() => {
             </p>
           </div>
 
-          {/* Card 1: 5-Stage Agile Execution Visual */}
+          {/* Card 1: 4-Stage Agile Execution Visual */}
           <div className="rounded-lg border border-[#4338CA] bg-[#1E2547]/90 p-5 space-y-4">
             <div className="flex items-center justify-between gap-3">
               <span className="text-xs font-semibold text-[#E2E8F0]">
-                Alur Eksekusi Sprint · 5 Tahap
+                Alur Eksekusi Sprint · 4 Tahap
               </span>
               <span className="px-2 py-0.5 rounded-full bg-primary/25 border border-[#6366F1]/40 text-[10px] font-mono font-bold tracking-wider uppercase text-[#C7D2FE]">
                 AGILE BOARD
@@ -87,8 +86,8 @@ export const AuthLayout = memo(() => {
               </span>
             </div>
 
-            {/* 5 Stage Bars */}
-            <div className="grid grid-cols-5 gap-2 items-end pt-2">
+            {/* 4 Stage Bars */}
+            <div className="grid grid-cols-4 gap-2 items-end pt-2">
               {AGILE_STAGE_BARS.map((stage) => (
                 <div key={stage.label} className="flex flex-col items-center gap-2">
                   <div className="w-full h-16 flex items-end">

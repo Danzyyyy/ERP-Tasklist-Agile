@@ -6,7 +6,13 @@ import { Button } from "@/Components/Elements/Button";
 import { Skeleton } from "@/Components/Elements/Skeleton";
 import { formatDate, formatManHours } from "@/Utils/formatters";
 import { useAuth } from "@/Hooks/useAuth";
-import { canApproveReleaseRole, canRoleSubmitReview, isTaskRework } from "@/Utils/taskUtils";
+import {
+  canApproveReleaseRole,
+  canRoleSubmitReview,
+  getReviewStageStatus,
+  getReviewTypeLabel,
+  isTaskRework,
+} from "@/Utils/taskUtils";
 import type { Task } from "@/Types/task";
 import { FileCode2, CheckCircle2, ShieldCheck, FileCheck2, Clock, User, Eye } from "lucide-react";
 
@@ -19,69 +25,80 @@ export interface ReviewTaskCardProps {
 
 export const ReviewTaskCard = memo<ReviewTaskCardProps>(
   ({ task, onOpenReview, onOpenSignOff, onOpenDetail }) => {
-    const { role } = useAuth();
+    const { role, user } = useAuth();
     const hasRework = isTaskRework(task);
-    const reviewStage = task.status === "TESTING" ? "TESTING" : "CODE_REVIEW";
+    const stageProgress = getReviewStageStatus(task);
     const canSubmitReview =
-      (task.status === "CODE_REVIEW" || task.status === "TESTING") &&
-      canRoleSubmitReview(role, reviewStage);
-    const canSignOff = task.status === "TESTING" && canApproveReleaseRole(role);
+      task.status === "IN_REVIEW" &&
+      !stageProgress.bothPassed &&
+      canRoleSubmitReview(role, stageProgress.activeStage, task, user?.id);
+    const canSignOff = task.status === "IN_REVIEW" && canApproveReleaseRole(role);
 
     return (
-      <Card
-        surface={hasRework ? "destructiveSubtle" : "default"}
-        interactive="subtle"
-      >
+      <Card surface={hasRework ? "destructiveSubtle" : "default"} interactive="subtle">
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1.5 flex-1">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <Badge variant="primary" size="default" shape="rounded" mono>
-                {task.task_code}
+                {task.taskCode}
+              </Badge>
+              <Badge variant="outline" size="xs" mono>
+                {task.taskType}
               </Badge>
               <Badge variant={task.status} dot>
                 {task.status}
               </Badge>
-              <Badge variant={task.complexity_weight} size="sm">
-                {task.complexity_weight}
+              <Badge variant={task.complexityWeight} size="sm">
+                {task.complexityWeight}
               </Badge>
-              {hasRework && <Badge variant="REWORK">REWORK / BUG</Badge>}
+              {hasRework && <Badge variant="REWORK">REWORK</Badge>}
             </div>
 
             <h3 className="text-sm font-bold text-foreground leading-snug">{task.title}</h3>
 
-            <div className="flex items-center gap-4 text-[11px] text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-4 text-[11px] text-muted-foreground">
               <span className="flex items-center gap-1">
                 <Clock className="size-3 text-muted-foreground" />
-                Estimasi: {formatManHours(task.estimated_man_hours)}
+                Estimasi: {formatManHours(task.estimatedManHours)}
               </span>
               <span className="flex items-center gap-1">
                 <User className="size-3 text-muted-foreground" />
-                PIC: {task.assignee_name || "Belum ada"}
+                PIC: {task.assigneeName || "Belum ada"}
               </span>
-              <span>Tenggat: {formatDate(task.target_deadline)}</span>
+              <span>Reviewer: {task.reviewerName || "TL / PM"}</span>
+              <span>Tester: {task.testerName || "TL / PM"}</span>
+              <span>Tenggat: {formatDate(task.targetDeadline)}</span>
             </div>
 
-            {/* DoD indicators */}
-            <div className="flex items-center gap-2 pt-1 text-[11px]">
+            {/* Sub-stages & DoD indicators */}
+            <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
+              <Badge variant={stageProgress.stage1Passed ? "APPROVED" : "PENDING"} size="xs">
+                1. {getReviewTypeLabel(stageProgress.stages[0]).split(" ")[0]}:{" "}
+                {stageProgress.stage1Passed ? "Lolos" : "Menunggu"}
+              </Badge>
+              <Badge variant={stageProgress.stage2Passed ? "APPROVED" : "PENDING"} size="xs">
+                2. {stageProgress.stages[1]}:{" "}
+                {stageProgress.stage2Passed ? "Lolos" : "Menunggu"}
+              </Badge>
               <span
                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-medium ${
-                  task.is_pm_verified
+                  task.isPmVerified
                     ? "bg-success-subtle text-success-subtle-foreground border border-success-subtle-border"
                     : "bg-muted text-muted-foreground"
                 }`}
               >
                 <CheckCircle2 className="size-3" />
-                PM Verify: {task.is_pm_verified ? "Lolos" : "Belum"}
+                PM Verify: {task.isPmVerified ? "Lolos" : "Belum"}
               </span>
               <span
                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-medium ${
-                  task.is_tl_signed
+                  task.isTlSigned
                     ? "bg-success-subtle text-success-subtle-foreground border border-success-subtle-border"
                     : "bg-muted text-muted-foreground"
                 }`}
               >
                 <ShieldCheck className="size-3" />
-                TL Sign-off: {task.is_tl_signed ? "Lolos (DONE)" : "Belum"}
+                TL Sign-off: {task.isTlSigned ? "Lolos (DONE)" : "Belum"}
               </span>
             </div>
           </div>
@@ -91,24 +108,20 @@ export const ReviewTaskCard = memo<ReviewTaskCardProps>(
             {canSubmitReview && (
               <Button size="sm" variant="primary" onClick={() => onOpenReview(task)}>
                 <FileCode2 className="size-3.5 mr-1" />
-                Review / Testing
+                Tinjau / Uji
               </Button>
             )}
 
             {canSignOff && (
               <Button size="sm" variant="success" onClick={() => onOpenSignOff(task)}>
                 <FileCheck2 className="size-3.5 mr-1" />
-                Sign-Off (DoD)
+                Ceklis PM &amp; Sign-off
               </Button>
             )}
 
-            <Button
-              size="sm"
-              variant="ghostMuted"
-              onClick={() => onOpenDetail(task)}
-            >
+            <Button size="sm" variant="ghostMuted" onClick={() => onOpenDetail(task)}>
               <Eye className="size-3.5 mr-1" />
-              Detail & Riwayat
+              Detail &amp; Riwayat
             </Button>
           </div>
         </div>
@@ -150,4 +163,3 @@ export function ReviewTaskCardSkeleton() {
 }
 
 export default ReviewTaskCard;
-

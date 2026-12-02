@@ -1,8 +1,9 @@
 // src/Schemas/ModuleSchema.ts
 import { z } from "zod";
+import { DEFAULT_PROJECT_ID } from "@/Constants/CommonConstant";
 
 export const CreateModuleSchema = z.object({
-  project_id: z.string().min(1, "ID Proyek wajib diisi").default("PROJ-ERP-01"),
+  project_id: z.string().min(1, "ID Proyek wajib diisi").default(DEFAULT_PROJECT_ID),
   code: z
     .string()
     .min(2, "Kode modul minimal 2 karakter")

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\DependencyType;
 use App\Models\Traits\HasUuidV7;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -15,6 +16,10 @@ class TaskDependency extends Model
         'task_id',
         'prerequisite_task_id',
         'dependency_type',
+    ];
+
+    protected $casts = [
+        'dependency_type' => DependencyType::class,
     ];
 
     public function task(): BelongsTo

@@ -6,6 +6,8 @@ import { Card } from "@/Components/Elements/Card";
 import { Select } from "@/Components/Elements/Select";
 import { Input } from "@/Components/Elements/Input";
 import type { Module } from "@/Types/task";
+import { TASK_STATUS_OPTIONS } from "@/Constants/CommonConstant";
+import useGetEmployees from "@/Hooks/useGetEmployees";
 
 export interface TasklistFilterBarProps {
   modules: Module[];
@@ -20,6 +22,8 @@ export interface TasklistFilterBarProps {
 }
 
 export const TasklistFilterBar = memo<TasklistFilterBarProps>(({ modules, filters, onFilterChange, onOpenTaskModal }) => {
+  const { data: employees = [] } = useGetEmployees();
+
   return (
     <Card
       size="md"
@@ -39,26 +43,26 @@ export const TasklistFilterBar = memo<TasklistFilterBarProps>(({ modules, filter
           </Select>
         </div>
 
-        {/* Semua PIC Dropdown */}
-        <div className="w-36">
+        {/* Semua PIC Dropdown (Modul SDM F-2) */}
+        <div className="w-40">
           <Select sizeVariant="sm" value={filters.assignee_id || "ALL"} onChange={(e) => onFilterChange("assignee_id", e.target.value)}>
             <option value="ALL">Semua PIC</option>
-            <option value="Ariel">Ariel (FE)</option>
-            <option value="Fajri">Fajri (BE)</option>
-            <option value="Fauzan">Fauzan (TL)</option>
+            {employees.map((emp) => (
+              <option key={emp.employeeId} value={emp.employeeId}>
+                {emp.name}
+              </option>
+            ))}
           </Select>
         </div>
 
         {/* Semua Status Dropdown */}
-        <div className="w-36">
+        <div className="w-44">
           <Select sizeVariant="sm" value={filters.status || "ALL"} onChange={(e) => onFilterChange("status", e.target.value)}>
-            <option value="ALL">Semua Status</option>
-            <option value="DRAFT">DRAFT</option>
-            <option value="RELEASED">RELEASED</option>
-            <option value="DEVELOPMENT">IN PROGRESS</option>
-            <option value="CODE_REVIEW">CODE REVIEW</option>
-            <option value="TESTING">TESTING</option>
-            <option value="DONE">DONE</option>
+            {TASK_STATUS_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
           </Select>
         </div>
 

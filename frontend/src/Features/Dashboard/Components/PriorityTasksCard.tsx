@@ -5,7 +5,7 @@ import { Badge } from "@/Components/Elements/Badge";
 import { Button } from "@/Components/Elements/Button";
 import { Card } from "@/Components/Elements/Card";
 import { Skeleton } from "@/Components/Elements/Skeleton";
-import { getInitials, getAvatarTone } from "@/Utils/taskUtils";
+import { getInitials, getAvatarTone, getReleaseState, getTaskStatusLabel, isTaskRework } from "@/Utils/taskUtils";
 import { cn } from "@/Utils/cn";
 import type { PriorityTaskItem } from "../Hooks/useDashboardMetrics";
 
@@ -33,22 +33,17 @@ export const PriorityTasksCard = memo<PriorityTasksCardProps>(({ tasks, activeCo
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         {tasks.map((t) => {
-          const picName = typeof t.pic === "string" ? t.pic : t.pic?.name || t.assignee_name || "Belum Ditugaskan";
+          const picName = t.assigneeName || "Belum Ditugaskan";
           const initials = getInitials(picName);
           const isOverdue = t.isOverdue;
 
+          const releaseState = getReleaseState(t);
           const stageText =
-            t.status === "DRAFT"
-              ? "Menunggu approval"
-              : t.status === "DEVELOPMENT"
-                ? "In progress"
-                : t.status === "CODE_REVIEW"
-                  ? "Code review"
-                  : t.status === "TESTING"
-                    ? "QA Testing"
-                    : t.status === "DONE"
-                      ? "Selesai (Done)"
-                      : "Siap dikerjakan →";
+            t.status === "TODO"
+              ? releaseState === "RELEASED"
+                ? "Siap dikerjakan →"
+                : "Disusun (Approval)"
+              : getTaskStatusLabel(t.status, isTaskRework(t));
 
           return (
             <Card
@@ -60,13 +55,13 @@ export const PriorityTasksCard = memo<PriorityTasksCardProps>(({ tasks, activeCo
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs font-mono">
-                  <span className="text-muted-foreground">{t.task_code || "#TSK"}</span>
+                  <span className="text-muted-foreground">{t.taskCode || "#TSK"}</span>
                   {isOverdue ? (
                     <Badge variant="destructive" size="sm">
                       OVERDUE
                     </Badge>
-                  ) : t.target_deadline ? (
-                    <span className="text-[11px] text-muted-foreground">{t.target_deadline.split("T")[0]}</span>
+                  ) : t.targetDeadline ? (
+                    <span className="text-[11px] text-muted-foreground">{t.targetDeadline.split("T")[0]}</span>
                   ) : null}
                 </div>
 
@@ -74,14 +69,14 @@ export const PriorityTasksCard = memo<PriorityTasksCardProps>(({ tasks, activeCo
                   <h4 className="text-sm font-bold text-foreground line-clamp-1" title={t.title}>
                     {t.title}
                   </h4>
-                  <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{t.module?.name || t.feature?.name || "Modul Proyek"}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{t.module?.name || t.moduleName || t.feature?.name || t.featureName || "Modul Proyek"}</p>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <Badge variant={t.complexity_weight || "MEDIUM"} size="sm">
-                    {t.complexity_weight || "MEDIUM"}
+                  <Badge variant={t.complexityWeight || "MEDIUM"} size="sm">
+                    {t.complexityWeight || "MEDIUM"}
                   </Badge>
-                  <span className="text-xs font-mono text-muted-foreground">{t.estimated_man_hours} Jam</span>
+                  <span className="text-xs font-mono text-muted-foreground">{t.estimatedManHours} Jam</span>
                 </div>
               </div>
 
@@ -94,12 +89,11 @@ export const PriorityTasksCard = memo<PriorityTasksCardProps>(({ tasks, activeCo
                 <span
                   className={cn(
                     "text-xs font-medium",
-                    t.status === "DRAFT" && "text-warning-subtle-foreground",
-                    t.status === "DEVELOPMENT" && "text-status-dev-text",
-                    t.status === "CODE_REVIEW" && "text-status-review-text",
-                    t.status === "TESTING" && "text-status-testing-text",
+                    t.status === "TODO" && "text-warning-subtle-foreground",
+                    t.status === "IN_PROGRESS" && "text-status-dev-text",
+                    t.status === "IN_REVIEW" && "text-status-review-text",
                     t.status === "DONE" && "text-status-done-text",
-                    !["DRAFT", "DEVELOPMENT", "CODE_REVIEW", "TESTING", "DONE"].includes(t.status) && "text-muted-foreground",
+                    t.status === "CANCELLED" && "text-destructive",
                   )}
                 >
                   {stageText}

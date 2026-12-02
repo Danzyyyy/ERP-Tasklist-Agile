@@ -42,15 +42,22 @@ return [
     */
     'f1' => [
         'url' => env('F1_SERVICE_URL', 'http://127.0.0.1:4010'),
+        'jwt_secret' => env('F1_JWT_SECRET'),
     ],
 
     'd1' => [
         'url' => env('D1_SERVICE_URL', 'http://127.0.0.1:3000/api/v1'),
-        'enforce_guard' => env('D1_ENFORCE_GUARD', false),
+        'enforce_guard' => env('D1_ENFORCE_GUARD', true),
     ],
 
     'e3' => [
-        'url' => env('E3_SERVICE_URL', 'http://127.0.0.1:8002/api/v1'),
+        'url' => env('E3_SERVICE_URL', 'http://127.0.0.1:8000/api/v1'),
+        'token' => env('E3_SERVICE_TOKEN'),
+    ],
+
+    'f2' => [
+        'url' => env('F2_SERVICE_URL', 'http://127.0.0.1:8080/api/v1'),
+        'token' => env('F2_SERVICE_TOKEN'),
     ],
 
 ];

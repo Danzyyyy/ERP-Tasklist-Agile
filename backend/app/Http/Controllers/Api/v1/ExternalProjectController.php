@@ -4,14 +4,18 @@ namespace App\Http\Controllers\Api\v1;
 
 use App\Http\Controllers\Controller;
 use App\Services\ExternalIntegrationService;
+use App\Services\F2EmployeeServiceClient;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class ExternalProjectController extends Controller
 {
     public function __construct(
-        protected ExternalIntegrationService $integrationService
-    ) {}
+        protected ExternalIntegrationService $integrationService,
+        protected ?F2EmployeeServiceClient $f2Client = null
+    ) {
+        $this->f2Client ??= app(F2EmployeeServiceClient::class);
+    }
 
     /**
      * Get list of projects for project switcher (Modul D-1 & Internal E-4).
@@ -25,6 +29,8 @@ class ExternalProjectController extends Controller
 
         return response()->json([
             'status' => $result['success'] ? 'success' : 'error',
+            'code' => $result['code'] ?? null,
+            'traceId' => $result['traceId'] ?? null,
             'data' => $result['data'] ?? [],
             'meta' => $result['meta'] ?? null,
             'message' => $result['message'] ?? null,
@@ -42,6 +48,24 @@ class ExternalProjectController extends Controller
 
         return response()->json([
             'status' => $result['success'] ? 'success' : 'error',
+            'code' => $result['code'] ?? null,
+            'projectId' => $projectId,
+            'data' => $result['data'] ?? null,
+            'message' => $result['message'] ?? null,
+        ], $result['status'] ?? 200);
+    }
+
+    /**
+     * Get latest approved baseline planning references from Modul E-3.
+     * Endpoint: GET /api/v1/projects/{projectId}/planning-references
+     */
+    public function planningReferences(Request $request, string $projectId): JsonResponse
+    {
+        $result = $this->integrationService->getE3PlanningReferences($projectId, $request->bearerToken());
+
+        return response()->json([
+            'status' => $result['success'] ? 'success' : 'error',
+            'code' => $result['code'] ?? null,
             'projectId' => $projectId,
             'data' => $result['data'] ?? null,
             'message' => $result['message'] ?? null,
@@ -59,6 +83,8 @@ class ExternalProjectController extends Controller
 
         return response()->json([
             'status' => $result['success'] ? 'success' : 'error',
+            'code' => $result['code'] ?? null,
+            'traceId' => $result['traceId'] ?? null,
             'projectId' => $projectId,
             'data' => $result['data'] ?? null,
             'message' => $result['message'] ?? null,
@@ -85,12 +111,30 @@ class ExternalProjectController extends Controller
 
         return response()->json([
             'status' => $guard['allowed'] ? 'success' : 'error',
+            'code' => $guard['code'] ?? ($guard['allowed'] ? 'OK' : 'PROJECT_NOT_REGISTERED'),
             'projectId' => $projectId,
             'allowed' => $guard['allowed'],
             'projectStatus' => $guard['status'],
             'message' => $guard['message'],
             'data' => $guard['project'] ?? null,
-        ], $guard['allowed'] ? 200 : 422);
+        ], $guard['httpStatus'] ?? ($guard['allowed'] ? 200 : 422));
+    }
+
+    /**
+     * List employees from Modul SDM F-2 for task assignee dropdowns.
+     * Endpoint: GET /api/v1/employees
+     */
+    public function employees(Request $request): JsonResponse
+    {
+        $search = $request->input('q') ?? $request->input('search');
+        $result = $this->f2Client->listEmployees($request->bearerToken(), is_string($search) ? $search : null);
+
+        return response()->json([
+            'status' => $result['success'] ? 'success' : 'error',
+            'code' => $result['code'] ?? null,
+            'data' => $result['data'] ?? [],
+            'message' => $result['message'] ?? null,
+        ], $result['status'] ?? 200);
     }
 }
 

@@ -7,81 +7,58 @@ import { ROUTE_PATHS } from "@/Constants/RouteConstant";
 export function useLoginForm() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { demoTokens, login } = useAuth();
+  const { login } = useAuth();
 
-  const [selectedToken, setSelectedToken] = useState<string>("mock_pm");
-  const selectedDemo =
-    demoTokens.find((d) => d.token === selectedToken) ||
-    demoTokens[1] ||
-    demoTokens[0];
-
-  const [identifier, setIdentifier] = useState<string>(selectedDemo?.email || "pm@anaheim.id");
-  const [password, setPassword] = useState<string>("anaheim-demo");
+  const [username, setUsername] = useState<string>("");
+  const [password, setPassword] = useState<string>("");
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [rememberSession, setRememberSession] = useState<boolean>(true);
-
-  const selectToken = (token: string) => {
-    setSelectedToken(token);
-    const matched = demoTokens.find((d) => d.token === token);
-    if (matched) {
-      setIdentifier(matched.email);
-    }
-  };
-
-  const handleIdentifierChange = (value: string) => {
-    setIdentifier(value);
-    const normalized = value.trim().toLowerCase();
-    const matched = demoTokens.find(
-      (d) => d.email.toLowerCase() === normalized || d.token.toLowerCase() === normalized,
-    );
-    if (matched) {
-      setSelectedToken(matched.token);
-    }
-  };
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [loginError, setLoginError] = useState<unknown>(null);
 
   const toggleShowPassword = () => {
     setShowPassword((prev) => !prev);
   };
 
-  const handleLogin = (e: FormEvent) => {
+  const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
-    const trimmed = identifier.trim();
-    const normalized = trimmed.toLowerCase();
+    setLoginError(null);
 
-    const matched = trimmed
-      ? demoTokens.find(
-          (d) => d.email.toLowerCase() === normalized || d.token.toLowerCase() === normalized,
-        )
-      : undefined;
+    const trimmedUsername = username.trim();
+    if (!trimmedUsername) {
+      setLoginError(new Error("Username atau email F-1 wajib diisi."));
+      return;
+    }
+    if (!password) {
+      setLoginError(new Error("Password wajib diisi."));
+      return;
+    }
 
-    // Allow either matched demo account (by email/token) OR manual custom Bearer token
-    const isCustomBearerToken = Boolean(trimmed) && !matched && !trimmed.includes("@");
-    const tokenToUse = matched
-      ? matched.token
-      : isCustomBearerToken
-        ? trimmed
-        : selectedDemo.token;
-    const roleToUse = matched?.role || selectedDemo.role;
-
-    login(tokenToUse, roleToUse);
-
-    const destination = location.state?.from?.pathname || ROUTE_PATHS.DASHBOARD;
-    navigate(destination, { replace: true });
+    setIsSubmitting(true);
+    try {
+      await login(trimmedUsername, password, rememberSession);
+      const destination =
+        (location.state as { from?: { pathname?: string } } | null)?.from?.pathname ||
+        ROUTE_PATHS.DASHBOARD;
+      navigate(destination, { replace: true });
+    } catch (err) {
+      setLoginError(err);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return {
-    demoTokens,
-    selectedToken,
-    selectedDemo,
-    selectToken,
-    identifier,
-    handleIdentifierChange,
+    username,
+    setUsername,
     password,
     setPassword,
     showPassword,
     toggleShowPassword,
     rememberSession,
     setRememberSession,
+    isSubmitting,
+    loginError,
     handleLogin,
   };
 }

@@ -1,5 +1,5 @@
 // src/Features/Kanban/Pages/KanbanPage.tsx
-import React from "react";
+import React, { useState } from "react";
 import useKanbanBoard from "../Hooks/useKanbanBoard";
 import { KANBAN_COLUMNS } from "../Constants/KanbanConstant";
 import KanbanColumn from "../Components/KanbanColumn";
@@ -9,27 +9,40 @@ import TaskModal from "@/Components/Modals/TaskModal";
 import TaskDetailModal from "@/Components/Modals/TaskDetailModal";
 import ReviewModal from "@/Components/Modals/ReviewModal";
 import SignOffModal from "@/Components/Modals/SignOffModal";
+import DependencyGuardModal from "@/Components/Modals/DependencyGuardModal";
+import WeeklyCycleClosureModal from "@/Components/Modals/WeeklyCycleClosureModal";
 import { Avatar, AvatarFallback } from "@/Components/Elements/Avatar";
 import { Button } from "@/Components/Elements/Button";
 import { Card } from "@/Components/Elements/Card";
+import { ApiErrorBanner } from "@/Components/Shared/ApiErrorBanner";
+import { useProject } from "@/Contexts/ProjectContext";
+import useGetTaskList from "@/Hooks/useGetTaskList";
 import { useDocumentTitle } from "@/Hooks/useDocumentTitle";
 import { getAvatarTone } from "@/Utils/taskUtils";
-import { Plus, RefreshCw } from "lucide-react";
+import { CalendarRange, Plus, RefreshCw } from "lucide-react";
 
 export const KanbanPage: React.FC = () => {
   useDocumentTitle(
     "Agile Board",
-    "Papan tugas interaktif 5 tahap eksekusi sprint (Released, Development, Code Review, Testing, Done) dengan otomasi alur rework bug.",
+    "Papan tugas interaktif 4 tahap eksekusi sprint (Belum Dikerjakan, Dikerjakan, Ditinjau, Selesai) dengan otomasi alur rework.",
   );
+
+  const { activeProjectId } = useProject();
+  const { data: projectTasks = [] } = useGetTaskList();
+  const [isRolloverModalOpen, setIsRolloverModalOpen] = useState(false);
 
   const {
     userRole,
     modules,
     filteredTasks,
+    dependenciesMap,
     columnTasksMap,
     sprintMetrics,
     filters,
     setFilter,
+    isError,
+    error,
+    isUpdatingStatus,
     canCreateTask,
     refetch,
     draggedTask,
@@ -50,6 +63,9 @@ export const KanbanPage: React.FC = () => {
     setReviewModalState,
     signOffTask,
     setSignOffTask,
+    dependencyGuardState,
+    setDependencyGuardState,
+    handleConfirmDependencyWarning,
   } = useKanbanBoard();
 
   return (
@@ -65,11 +81,11 @@ export const KanbanPage: React.FC = () => {
             Papan Tugas Sprint (Agile Kanban Board)
           </h2>
           <p className="text-xs text-muted-foreground mt-1">
-            Alur kerja 5 tahap (Released &rarr; Development &rarr; Code Review &rarr; Testing &rarr; Done) dengan pemantauan status revisi.
+            Alur kerja 4 tahap (Belum Dikerjakan &rarr; Dikerjakan &rarr; Ditinjau &rarr; Selesai) dengan kontrol fase Dual-Approval dan rework.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             variant="outlineMuted"
@@ -78,6 +94,17 @@ export const KanbanPage: React.FC = () => {
             <RefreshCw className="size-3.5" />
             <span>Segarkan</span>
           </Button>
+
+          {userRole === "PROJECT_MANAGER" && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsRolloverModalOpen(true)}
+            >
+              <CalendarRange className="size-3.5" />
+              <span>Penutupan Siklus</span>
+            </Button>
+          )}
 
           {canCreateTask && (
             <Button
@@ -100,13 +127,16 @@ export const KanbanPage: React.FC = () => {
         totalActiveCount={filteredTasks.length}
       />
 
-      {/* 5 Kanban Columns (Stretches evenly on wide screens, horizontally scrollable on mobile/narrow viewports) */}
-      <div className="flex gap-4 items-start overflow-x-auto pb-3 w-full scroll-smooth">
+      {isError && <ApiErrorBanner error={error} onRetry={() => void refetch()} />}
+
+      {/* 4 Kanban Columns (Stretches evenly on wide screens, horizontally scrollable with snap on narrow viewports) */}
+      <div className="flex gap-4 items-start overflow-x-auto snap-x snap-mandatory pb-3 w-full scroll-smooth">
         {KANBAN_COLUMNS.map((col) => (
-          <div key={col.id} className="flex-1 min-w-[272px] lg:min-w-[240px]">
+          <div key={col.id} className="snap-start flex-1 min-w-[272px] lg:min-w-[250px]">
             <KanbanColumn
               column={col}
-              tasks={columnTasksMap[col.id]}
+              tasks={columnTasksMap[col.id] || []}
+              dependenciesMap={dependenciesMap}
               userRole={userRole}
               draggedFromStatus={draggedTask?.status ?? null}
               onSelectTask={setSelectedTask}
@@ -127,22 +157,35 @@ export const KanbanPage: React.FC = () => {
         <Card size="md" className="lg:col-span-8 space-y-3">
           <h4 className="text-xs font-bold text-foreground">Status Pelaksana & Beban Kerja (PIC)</h4>
           <div className="flex flex-wrap items-center gap-4 text-xs">
-            {[
-              { code: "TW", label: "Tubagus Wildan · PM" },
-              { code: "FZ", label: "Fauzan · TL" },
-              { code: "AR", label: "Ariel · FE (24h)" },
-              { code: "FJ", label: "Muhamad Fajri · BE (72h)" },
-              { code: "VD", label: "Valdric · QA" },
-            ].map((member) => (
-              <div key={member.code} className="flex items-center gap-2">
-                <Avatar size="xs" borderless>
-                  <AvatarFallback appearance="solid" tone={getAvatarTone(member.code)}>
-                    {member.code}
-                  </AvatarFallback>
-                </Avatar>
-                <span className="font-semibold text-foreground">{member.label}</span>
-              </div>
-            ))}
+            {(() => {
+              const picHours = new Map<string, { name: string; hours: number; tasks: number }>();
+              filteredTasks.forEach((t) => {
+                if (!t.assigneeName) return;
+                const existing = picHours.get(t.assigneeName) ?? { name: t.assigneeName, hours: 0, tasks: 0 };
+                existing.hours += Number(t.estimatedManHours) || 0;
+                existing.tasks += 1;
+                picHours.set(t.assigneeName, existing);
+              });
+              const entries = Array.from(picHours.values());
+              if (entries.length === 0) {
+                return <span className="text-muted-foreground">Belum ada PIC yang ditugaskan pada tugas aktif.</span>;
+              }
+              return entries.map((member) => {
+                const initials = member.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+                return (
+                  <div key={member.name} className="flex items-center gap-2">
+                    <Avatar size="xs" borderless>
+                      <AvatarFallback appearance="solid" tone={getAvatarTone(initials)}>
+                        {initials}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="font-semibold text-foreground">
+                      {member.name} · {member.tasks} tugas ({member.hours}h)
+                    </span>
+                  </div>
+                );
+              });
+            })()}
           </div>
         </Card>
 
@@ -199,12 +242,30 @@ export const KanbanPage: React.FC = () => {
         isOpen={Boolean(reviewModalState)}
         onClose={() => setReviewModalState(null)}
         onSuccess={() => setReviewModalState(null)}
+        initialReviewType={reviewModalState?.initialReviewType}
+        initialResult={reviewModalState?.initialResult}
       />
       <SignOffModal
         task={signOffTask}
         isOpen={Boolean(signOffTask)}
         onClose={() => setSignOffTask(null)}
         onSuccess={() => setSignOffTask(null)}
+      />
+      <DependencyGuardModal
+        isOpen={Boolean(dependencyGuardState)}
+        mode={dependencyGuardState?.mode ?? "HARD_BLOCK"}
+        task={dependencyGuardState?.task ?? null}
+        items={dependencyGuardState?.items ?? []}
+        message={dependencyGuardState?.message}
+        isConfirming={isUpdatingStatus}
+        onClose={() => setDependencyGuardState(null)}
+        onConfirmWarning={handleConfirmDependencyWarning}
+      />
+      <WeeklyCycleClosureModal
+        isOpen={isRolloverModalOpen}
+        onClose={() => setIsRolloverModalOpen(false)}
+        projectId={activeProjectId}
+        tasks={projectTasks}
       />
     </div>
   );

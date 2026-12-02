@@ -8,8 +8,8 @@ export interface ReviewTabsProps {
   activeTab: ReviewTabType;
   tabCounts: {
     all: number;
-    codeReview: number;
-    testing: number;
+    stage1: number;
+    stage2: number;
     signoff: number;
   };
   onTabChange: (tab: ReviewTabType) => void;
@@ -24,7 +24,7 @@ export const ReviewTabs = memo<ReviewTabsProps>(({ activeTab, tabCounts, onTabCh
     >
       <TabsList>
         <TabsTrigger value="ALL" tone="default">
-          <span>Semua Pemeriksaan</span>
+          <span>Semua</span>
           <span
             className={cn(
               "px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold",
@@ -37,36 +37,36 @@ export const ReviewTabs = memo<ReviewTabsProps>(({ activeTab, tabCounts, onTabCh
           </span>
         </TabsTrigger>
 
-        <TabsTrigger value="CODE_REVIEW" tone="primary">
-          <span>Code Review</span>
+        <TabsTrigger value="STAGE_1" tone="primary">
+          <span>Sub-Tahap 1 (Review/Hasil)</span>
           <span
             className={cn(
               "px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold",
-              activeTab === "CODE_REVIEW"
+              activeTab === "STAGE_1"
                 ? "bg-primary-foreground/20 text-primary-foreground"
                 : "bg-primary-subtle text-primary-subtle-foreground",
             )}
           >
-            {tabCounts.codeReview}
+            {tabCounts.stage1}
           </span>
         </TabsTrigger>
 
-        <TabsTrigger value="TESTING" tone="accent">
-          <span>QA Testing (Alur Rework)</span>
+        <TabsTrigger value="STAGE_2" tone="accent">
+          <span>Sub-Tahap 2 (QA/Penerimaan)</span>
           <span
             className={cn(
               "px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold",
-              activeTab === "TESTING"
+              activeTab === "STAGE_2"
                 ? "bg-accent-foreground/20 text-accent-foreground"
                 : "bg-accent-subtle text-accent-subtle-foreground",
             )}
           >
-            {tabCounts.testing}
+            {tabCounts.stage2}
           </span>
         </TabsTrigger>
 
         <TabsTrigger value="SIGNOFF" tone="success">
-          <span>Gerbang Sign-Off (DoD)</span>
+          <span>Siap Sign-Off (DoD)</span>
           <span
             className={cn(
               "px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold",

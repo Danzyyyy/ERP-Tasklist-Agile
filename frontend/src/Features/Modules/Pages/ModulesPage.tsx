@@ -9,13 +9,21 @@ import { Badge } from "@/Components/Elements/Badge";
 import { Card } from "@/Components/Elements/Card";
 import { Progress } from "@/Components/Elements/Progress";
 import { Tabs, TabsList, TabsTrigger } from "@/Components/Elements/Tabs";
+import { ApiErrorBanner } from "@/Components/Shared/ApiErrorBanner";
 import { ChevronLeft, ChevronRight, Clock, Plus } from "lucide-react";
 
 export const ModulesPage: React.FC = () => {
   useDocumentTitle("Proyek", "Implementasi Core Banking · PT. Anaheim Nimbus Universal");
 
-  const { isModuleModalOpen, setIsModuleModalOpen, isFeatureModalOpen, selectedModuleId, handleCloseFeatureModal } =
-    useModulesOverview();
+  const {
+    error,
+    refetch,
+    isModuleModalOpen,
+    setIsModuleModalOpen,
+    isFeatureModalOpen,
+    selectedModuleId,
+    handleCloseFeatureModal,
+  } = useModulesOverview();
 
   const [activeTab, setActiveTab] = useState<"SCHEDULE" | "DELIVERABLES">("SCHEDULE");
 
@@ -40,6 +48,8 @@ export const ModulesPage: React.FC = () => {
           <span>Tambah Modul Baru</span>
         </Button>
       </Card>
+
+      {error && <ApiErrorBanner error={error} onRetry={() => void refetch()} />}
 
       {/* Tabs */}
       <Tabs

@@ -38,6 +38,8 @@ class AuthController extends Controller
         if (!$result['success']) {
             return response()->json([
                 'status' => 'error',
+                'code' => $result['code'] ?? null,
+                'traceId' => $result['traceId'] ?? null,
                 'message' => $result['message'] ?? 'Login gagal.',
                 'details' => $result['details'] ?? null,
             ], $result['status'] ?? 401);
@@ -60,6 +62,8 @@ class AuthController extends Controller
 
         return response()->json([
             'status' => $result['success'] ? 'success' : 'error',
+            'code' => $result['code'] ?? null,
+            'traceId' => $result['traceId'] ?? null,
             'data' => $result['data'] ?? null,
             'message' => $result['message'] ?? null,
         ], $result['status'] ?? 200);
@@ -75,6 +79,8 @@ class AuthController extends Controller
 
         return response()->json([
             'status' => $result['success'] ? 'success' : 'error',
+            'code' => $result['code'] ?? null,
+            'traceId' => $result['traceId'] ?? null,
             'data' => $result['data'] ?? null,
             'message' => $result['message'] ?? null,
         ], $result['status'] ?? 200);
@@ -90,55 +96,6 @@ class AuthController extends Controller
         return response()->json([
             'status' => 'success',
             'data' => $authUser,
-        ]);
-    }
-
-    /**
-     * Get available demo roles and their Bearer tokens for local development.
-     */
-    public function demoTokens(): JsonResponse
-    {
-        $roles = [
-            [
-                'role' => 'TECHNICAL_LEAD',
-                'name' => 'Fauzan (Technical Lead)',
-                'email' => 'tl@anaheim.id',
-                'token' => 'mock_tl',
-                'description' => 'Memiliki hak Dual-Approval Task Release dan Sign-off Final DONE.',
-            ],
-            [
-                'role' => 'PROJECT_MANAGER',
-                'name' => 'Tubagus M. Wildan (Project Manager)',
-                'email' => 'pm@anaheim.id',
-                'token' => 'mock_pm',
-                'description' => 'Memiliki hak Dual-Approval Task Release dan Verifikasi Ceklis PM.',
-            ],
-            [
-                'role' => 'DEVELOPER',
-                'name' => 'Ariel (Frontend Dev)',
-                'email' => 'dev@anaheim.id',
-                'token' => 'mock_dev',
-                'description' => 'Dapat menarik tugas ke Development dan mengajukan Code Review.',
-            ],
-            [
-                'role' => 'DEVELOPER',
-                'name' => 'Muhamad Fajri (Backend Dev)',
-                'email' => 'fajri@anaheim.id',
-                'token' => 'mock_fajri',
-                'description' => 'Dapat menarik tugas ke Development, integrasi API Backend, dan update status.',
-            ],
-            [
-                'role' => 'TESTER',
-                'name' => 'Valdric (QA Tester)',
-                'email' => 'tester@anaheim.id',
-                'token' => 'mock_tester',
-                'description' => 'Dapat melakukan pengujian QA dan memicu Alur Rework.',
-            ],
-        ];
-
-        return response()->json([
-            'status' => 'success',
-            'data' => $roles,
         ]);
     }
 }

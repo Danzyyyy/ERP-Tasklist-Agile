@@ -1,19 +1,24 @@
 // src/Utils/taskUtils.ts
-import type { ReviewType, Task, TaskApproval, TaskReviewLog, TaskStatus } from "@/Types/task";
+import type {
+  ReleaseState,
+  ReviewType,
+  Task,
+  TaskApproval,
+  TaskReviewLog,
+  TaskStatus,
+  TaskType,
+} from "@/Types/task";
 import type { UserRole } from "@/Types/auth";
+
+export function isExecutorRole(role?: UserRole | null): boolean {
+  return role === "ASSIGNEE" || role === "DEVELOPER";
+}
 
 /**
  * Helper parsing inisial nama PIC / Tim yang bersih dari tanda kurung peran.
  */
 export function getInitials(name?: string | null): string {
   if (!name || name === "Belum Ditugaskan") return "--";
-  const lower = name.toLowerCase();
-  if (lower.includes("wildan") || lower.includes("tubagus")) return "TW";
-  if (lower.includes("fauzan")) return "FZ";
-  if (lower.includes("ariel")) return "AR";
-  if (lower.includes("fajri")) return "FJ";
-  if (lower.includes("valdric")) return "VD";
-
   const clean = name.replace(/\([^)]*\)/g, "").trim();
   const words = clean.split(/\s+/).filter(Boolean);
   if (words.length === 0) return "--";
@@ -22,59 +27,156 @@ export function getInitials(name?: string | null): string {
 }
 
 /**
- * Helper warna latar belakang inisial avatar.
+ * Helper warna latar belakang inisial avatar secara deterministik.
  */
+const TONE_PALETTE = ["indigo", "emerald", "purple", "blue", "amber", "slate"] as const;
+
+export function getAvatarTone(
+  initials: string,
+): "indigo" | "emerald" | "purple" | "blue" | "amber" | "slate" {
+  if (!initials || initials === "--" || initials === "—") return "slate";
+  let sum = 0;
+  for (let i = 0; i < initials.length; i++) {
+    sum += initials.charCodeAt(i);
+  }
+  return TONE_PALETTE[sum % 5];
+}
+
 export function getAvatarBg(initials: string): string {
-  switch (initials) {
-    case "TW":
+  switch (getAvatarTone(initials)) {
+    case "indigo":
       return "bg-indigo-600 text-white";
-    case "FZ":
+    case "emerald":
       return "bg-emerald-600 text-white";
-    case "AR":
+    case "purple":
       return "bg-purple-600 text-white";
-    case "FJ":
+    case "blue":
       return "bg-blue-600 text-white";
-    case "VD":
+    case "amber":
       return "bg-amber-600 text-white";
     default:
       return "bg-slate-600 text-white";
   }
 }
 
+export function getTaskReviewLogs(task?: Task | null): TaskReviewLog[] {
+  if (!task) return [];
+  return task.reviewLogs ?? [];
+}
+
 /**
- * Helper semantic tone untuk AvatarFallback (Design Kit Avatar).
+ * Menentukan fase rilis di dalam kolom TODO dari `releaseState` atau `approvals`.
  */
-export function getAvatarTone(
-  initials: string,
-): "indigo" | "emerald" | "purple" | "blue" | "amber" | "slate" {
-  switch (initials) {
-    case "TW":
-      return "indigo";
-    case "FZ":
-      return "emerald";
-    case "AR":
-      return "purple";
-    case "FJ":
-      return "blue";
-    case "VD":
-      return "amber";
+export function getReleaseState(task?: Task | null): ReleaseState {
+  if (!task) return "DRAFT";
+  if (task.releaseState) return task.releaseState;
+  const approvals = task.approvals ?? [];
+  if (approvals.some((a) => a.status === "REJECTED")) return "REJECTED";
+  const tlOk = approvals.some((a) => a.role === "TECHNICAL_LEAD" && a.status === "APPROVED");
+  const pmOk = approvals.some((a) => a.role === "PROJECT_MANAGER" && a.status === "APPROVED");
+  return tlOk && pmOk ? "RELEASED" : "DRAFT";
+}
+
+export function getReleaseStateLabel(state: ReleaseState): string {
+  switch (state) {
+    case "RELEASED":
+      return "Siap";
+    case "REJECTED":
+      return "Ditolak";
+    case "DRAFT":
     default:
-      return "slate";
+      return "Disusun";
   }
 }
 
-export function getTaskReviewLogs(task?: Task | null): TaskReviewLog[] {
-  if (!task) return [];
-  return task.review_logs ?? task.reviewLogs ?? [];
+export function getTaskStatusLabel(status: TaskStatus, isRework?: boolean): string {
+  if (status === "IN_PROGRESS" && isRework) return "Dikerjakan · Rework";
+  switch (status) {
+    case "TODO":
+      return "Belum Dikerjakan";
+    case "IN_PROGRESS":
+      return "Dikerjakan";
+    case "IN_REVIEW":
+      return "Ditinjau";
+    case "DONE":
+      return "Selesai";
+    case "CANCELLED":
+      return "Dibatalkan";
+    default:
+      return status;
+  }
+}
+
+export const REVIEW_TYPE_LABELS: Record<ReviewType, string> = {
+  CODE_REVIEW: "Code Review (Pemeriksaan Kode)",
+  QA_TESTING: "QA Testing (Pengujian Skenario & QA)",
+  RESULT_REVIEW: "Result Review (Peninjauan Hasil Deliverable)",
+  ACCEPTANCE_REVIEW: "Acceptance Review (Uji Penerimaan Akhir)",
+};
+
+export function getReviewTypeLabel(reviewType: ReviewType): string {
+  return REVIEW_TYPE_LABELS[reviewType] ?? reviewType;
+}
+
+export function getExpectedReviewStages(taskType: TaskType = "DEVELOPMENT"): [ReviewType, ReviewType] {
+  if (taskType === "DEVELOPMENT") {
+    return ["CODE_REVIEW", "QA_TESTING"];
+  }
+  return ["RESULT_REVIEW", "ACCEPTANCE_REVIEW"];
+}
+
+export interface ReviewStageProgress {
+  stages: [ReviewType, ReviewType];
+  stage1Passed: boolean;
+  stage2Passed: boolean;
+  bothPassed: boolean;
+  activeStage: ReviewType;
 }
 
 /**
- * Menentukan apakah task berada dalam status REWORK aktif (kembali ke DEVELOPMENT setelah ada penolakan review).
+ * Menghitung progres sub-tahap IN_REVIEW sejak penolakan (REJECTED) terakhir.
+ */
+export function getReviewStageStatus(task?: Task | null): ReviewStageProgress {
+  const stages = getExpectedReviewStages(task?.taskType ?? "DEVELOPMENT");
+  const logs = [...getTaskReviewLogs(task)].sort((a, b) => {
+    const ta = new Date(a.reviewedAt || a.createdAt || 0).getTime();
+    const tb = new Date(b.reviewedAt || b.createdAt || 0).getTime();
+    return ta - tb;
+  });
+
+  let stage1Passed = false;
+  let stage2Passed = false;
+
+  for (const log of logs) {
+    if (log.result === "REJECTED") {
+      stage1Passed = false;
+      stage2Passed = false;
+    } else if (log.result === "PASSED") {
+      if (log.reviewType === stages[0]) {
+        stage1Passed = true;
+      } else if (log.reviewType === stages[1] && stage1Passed) {
+        stage2Passed = true;
+      }
+    }
+  }
+
+  const activeStage = !stage1Passed ? stages[0] : stages[1];
+  return {
+    stages,
+    stage1Passed,
+    stage2Passed,
+    bothPassed: stage1Passed && stage2Passed,
+    activeStage,
+  };
+}
+
+/**
+ * Menentukan apakah task berada dalam status REWORK aktif (kembali ke IN_PROGRESS setelah penolakan review).
  */
 export function isTaskRework(task?: Task | null): boolean {
   if (!task) return false;
-  if (task.rework) return true;
-  if (task.status !== "DEVELOPMENT") return false;
+  if (task.isRework) return true;
+  if (task.status !== "IN_PROGRESS") return false;
   return getTaskReviewLogs(task).some((log) => log.result === "REJECTED");
 }
 
@@ -83,71 +185,66 @@ export function isTaskRework(task?: Task | null): boolean {
  */
 export function getTaskAssigneeName(task?: Task | null): string {
   if (!task) return "Belum Ditugaskan";
-  if (typeof task.pic === "string" && task.pic.trim()) return task.pic;
-  if (task.pic && typeof task.pic === "object" && task.pic.name) return task.pic.name;
-  if (task.assignee_name && task.assignee_name.trim()) return task.assignee_name;
+  if (task.assigneeName && task.assigneeName.trim()) return task.assigneeName;
   return "Belum Ditugaskan";
 }
 
 /**
- * Mengambil nilai actual man-hours sesuai kontrak OpenAPI (`actual_man_hours`) dengan fallback legacy.
+ * Mengambil nilai actual man-hours sesuai kontrak camelCase (`actualManHours`).
  */
 export function getTaskActualManHours(task?: Task | null): number {
   if (!task) return 0;
-  return task.actual_man_hours ?? task.actual_man_hours_spent ?? 0;
+  return task.actualManHours ?? 0;
 }
 
 /**
- * Mengambil timestamp aksi approval (`actioned_at` dari Laravel Model) dengan fallback aman.
+ * Mengambil timestamp aksi approval (`actionedAt` dari backend) dengan fallback aman.
  */
 export function getApprovalTimestamp(approval?: TaskApproval | null): string | null {
   if (!approval) return null;
-  return approval.actioned_at ?? approval.approved_at ?? approval.created_at ?? null;
+  return approval.actionedAt ?? approval.createdAt ?? null;
 }
 
 /**
- * Peta transisi status Kanban yang diizinkan sesuai alur kerja Agile.
- * Status `DONE` bersifat terminal (terkunci permanen) dan `DRAFT` hanya keluar via persetujuan TL & PM.
+ * Peta transisi status Kanban 4 tahap (v1.5):
+ * - TODO (fase Siap/RELEASED) -> IN_PROGRESS
+ * - IN_PROGRESS -> IN_REVIEW
+ * - IN_REVIEW -> IN_PROGRESS (via reject/rework) | DONE (via sign-off)
+ * - DONE & CANCELLED bersifat terminal (terkunci permanen)
  */
 export const ALLOWED_KANBAN_TRANSITIONS: Record<TaskStatus, readonly TaskStatus[]> = {
-  DRAFT: [],
-  RELEASED: ["DEVELOPMENT"],
-  DEVELOPMENT: ["CODE_REVIEW"],
-  CODE_REVIEW: ["TESTING", "DEVELOPMENT"],
-  TESTING: ["DONE", "DEVELOPMENT"],
+  TODO: ["IN_PROGRESS"],
+  IN_PROGRESS: ["IN_REVIEW"],
+  IN_REVIEW: ["IN_PROGRESS", "DONE"],
   DONE: [],
+  CANCELLED: [],
 } as const;
 
-/**
- * Matriks RBAC transisi Kanban per pasangan status asal -> tujuan.
- * - DEVELOPER (FE/BE) hanya dapat menggeser fase pengerjaan (RELEASED -> DEVELOPMENT -> CODE_REVIEW),
- *   dan TIDAK berwenang menilai/menggeser kartu di CODE_REVIEW atau TESTING.
- * - TECHNICAL_LEAD & PROJECT_MANAGER berwenang pada Code Review dan DoD Sign-Off.
- * - TESTER berwenang pada QA Testing (termasuk memicu REWORK TESTING -> DEVELOPMENT).
- */
 export const KANBAN_TRANSITION_ROLES: Partial<
   Record<`${TaskStatus}->${TaskStatus}`, readonly UserRole[]>
 > = {
-  "RELEASED->DEVELOPMENT": ["DEVELOPER", "TECHNICAL_LEAD", "PROJECT_MANAGER"],
-  "DEVELOPMENT->CODE_REVIEW": ["DEVELOPER", "TECHNICAL_LEAD", "PROJECT_MANAGER"],
-  "CODE_REVIEW->TESTING": ["TECHNICAL_LEAD", "PROJECT_MANAGER"],
-  "CODE_REVIEW->DEVELOPMENT": ["TECHNICAL_LEAD", "PROJECT_MANAGER"],
-  "TESTING->DEVELOPMENT": ["TECHNICAL_LEAD", "PROJECT_MANAGER"],
-  "TESTING->DONE": ["PROJECT_MANAGER", "TECHNICAL_LEAD"],
+  "TODO->IN_PROGRESS": ["ASSIGNEE", "DEVELOPER", "TECHNICAL_LEAD", "PROJECT_MANAGER"],
+  "IN_PROGRESS->IN_REVIEW": ["ASSIGNEE", "DEVELOPER", "TECHNICAL_LEAD", "PROJECT_MANAGER"],
+  "IN_REVIEW->IN_PROGRESS": ["TECHNICAL_LEAD", "PROJECT_MANAGER"],
+  "IN_REVIEW->DONE": ["PROJECT_MANAGER", "TECHNICAL_LEAD"],
 };
 
 export function canTransitionKanbanStatus(from: TaskStatus, to: TaskStatus): boolean {
   if (from === to) return false;
-  return ALLOWED_KANBAN_TRANSITIONS[from].includes(to);
+  return ALLOWED_KANBAN_TRANSITIONS[from]?.includes(to) ?? false;
 }
 
 export function canRolePerformKanbanTransition(
   role: UserRole | null | undefined,
   from: TaskStatus,
   to: TaskStatus,
+  task?: Task | null,
 ): boolean {
   if (!role || !canTransitionKanbanStatus(from, to)) return false;
   if (role === "TESTER") return false;
+  if (from === "TODO" && task && getReleaseState(task) !== "RELEASED") {
+    return false;
+  }
   const allowedRoles = KANBAN_TRANSITION_ROLES[`${from}->${to}`];
   if (!allowedRoles) return false;
   return allowedRoles.includes(role);
@@ -155,138 +252,101 @@ export function canRolePerformKanbanTransition(
 
 /**
  * Menentukan apakah role memiliki minimal satu transisi valid dari status kartu saat ini.
- * Status DONE & DRAFT tidak dapat di-drag.
- * Role TESTER tidak dapat memindahkan kartu Kanban secara manual (wajib via review).
- * Role DEVELOPER dilarang menggeser kartu di CODE_REVIEW atau TESTING.
  */
 export function canRoleDragKanbanCard(
   role: UserRole | null | undefined,
   status: TaskStatus,
+  task?: Task | null,
 ): boolean {
-  if (!role || status === "DONE" || status === "DRAFT") return false;
+  if (!role || status === "DONE" || status === "CANCELLED") return false;
   if (role === "TESTER") return false;
-  if (role === "DEVELOPER" && status !== "RELEASED" && status !== "DEVELOPMENT") return false;
+  if (status === "TODO" && task && getReleaseState(task) !== "RELEASED") return false;
+  if (isExecutorRole(role) && status !== "TODO" && status !== "IN_PROGRESS") return false;
   return ALLOWED_KANBAN_TRANSITIONS[status].some((target) =>
-    canRolePerformKanbanTransition(role, status, target),
+    canRolePerformKanbanTransition(role, status, target, task),
   );
 }
 
-/**
- * Label alasan terkunci untuk ditampilkan pada kartu Kanban jika role saat ini tidak berwenang menggeser fase tersebut.
- */
 export function getKanbanLockHint(
   role: UserRole | null | undefined,
   status: TaskStatus,
+  task?: Task | null,
 ): string | null {
-  if (status === "DONE") return "Terkunci";
-  if (canRoleDragKanbanCard(role, status)) return null;
+  if (status === "DONE" || status === "CANCELLED") return "Terkunci";
+  if (status === "TODO" && task && getReleaseState(task) !== "RELEASED") {
+    return "Menunggu Dual-Approval";
+  }
+  if (canRoleDragKanbanCard(role, status, task)) return null;
   if (role === "TESTER") return "Gunakan Review Modal";
-  if (status === "CODE_REVIEW") return "Menunggu TL / PM";
-  if (status === "TESTING") return "Menunggu QA / DoD";
+  if (status === "IN_REVIEW") return "Menunggu Review / DoD";
   return "Akses Terbatas";
 }
 
-/**
- * Pesan error eksplisit saat percobaan transisi Kanban ditolak oleh state machine atau RBAC backend.
- */
 export function getTransitionRejectionReason(
   from: TaskStatus,
   to: TaskStatus,
   role?: UserRole | null,
+  task?: Task | null,
 ): string {
-  if (from === "DONE") {
-    return "Tugas yang telah berstatus DONE bersifat final dan tidak dapat diubah kembali ke fase lain.";
+  if (from === "DONE" || from === "CANCELLED") {
+    return `Tugas yang telah berstatus ${from} bersifat final dan tidak dapat diubah kembali.`;
   }
-  if (from === "DRAFT") {
-    return "Tugas masih berstatus DRAFT dan belum disetujui rilis (Dual-Approval) oleh TL dan PM.";
+  if (from === "TODO" && task && getReleaseState(task) !== "RELEASED") {
+    return "Tugas masih pada fase Disusun (DRAFT) dan belum lolos Dual-Approval rilis TL & PM.";
   }
   if (role === "TESTER") {
-    return "Peran Tester tidak berwenang memindahkan kolom tugas secara manual. Gunakan endpoint review/testing.";
+    return "Peran Tester tidak berwenang memindahkan kolom tugas secara manual. Gunakan modal peninjauan.";
   }
-  if (role === "DEVELOPER") {
-    if (from === "CODE_REVIEW" || from === "TESTING") {
-      return "Akses ditolak. Pengembang tidak berwenang mengubah status tugas yang sedang dalam tahap Code Review atau Testing.";
+  if (isExecutorRole(role)) {
+    if (from === "IN_REVIEW") {
+      return "Akses ditolak. Pelaksana tidak berwenang mengubah status tugas yang sedang dalam tahap Ditinjau (IN_REVIEW).";
     }
     if (to === "DONE") {
-      return "Hanya peran Technical Lead yang berwenang mengesahkan tugas menjadi DONE melalui otorisasi sign-off.";
+      return "Hanya peran Technical Lead yang berwenang mengesahkan tugas menjadi Selesai (DONE) melalui otorisasi sign-off.";
     }
   }
   if (!canTransitionKanbanStatus(from, to)) {
-    if (from === "RELEASED" && to !== "DEVELOPMENT") {
-      return "Transisi tidak valid. Task Released harus masuk ke tahap Development terlebih dahulu.";
+    if (from === "TODO" && to !== "IN_PROGRESS") {
+      return "Transisi tidak valid. Tugas Belum Dikerjakan (TODO) harus masuk ke Dikerjakan (IN_PROGRESS) terlebih dahulu.";
     }
-    if (from === "DEVELOPMENT" && to !== "CODE_REVIEW") {
-      return "Task dalam tahap Development hanya dapat diajukan ke Code Review sebelum masuk QA Testing atau Done.";
+    if (from === "IN_PROGRESS" && to !== "IN_REVIEW") {
+      return "Tugas yang sedang Dikerjakan (IN_PROGRESS) harus diajukan ke Ditinjau (IN_REVIEW) sebelum Selesai.";
     }
-    if (from === "CODE_REVIEW" && to === "DONE") {
-      return "Task Code Review wajib lolos QA Testing sebelum masuk Definition of Done.";
-    }
-    return `Transisi status dari ${from} ke ${to} tidak diizinkan oleh aturan alur kerja Agile.`;
+    return `Transisi status dari ${from} ke ${to} tidak diizinkan oleh aturan alur kerja 4 tahap.`;
   }
 
-  if (role && !canRolePerformKanbanTransition(role, from, to)) {
-    if (from === "CODE_REVIEW") {
-      return "Akses ditolak. Hanya Technical Lead atau Project Manager yang berwenang melakukan Code Review dan memindahkan task dari tahap CODE REVIEW.";
-    }
-    if (from === "TESTING" && to === "DONE") {
-      return "Akses ditolak. Hanya Project Manager dan Technical Lead yang berwenang melakukan Sign-Off DoD menuju DONE.";
-    }
-    if (from === "TESTING" && to === "DEVELOPMENT") {
-      return "Akses ditolak. Hanya Technical Lead atau Project Manager yang berwenang memindahkan status dari QA Testing secara langsung.";
-    }
-    return `Akses ditolak. Peran ${role} tidak berwenang memindahkan task dari ${from} ke ${to}.`;
+  if (role && !canRolePerformKanbanTransition(role, from, to, task)) {
+    return `Akses ditolak. Peran ${role} tidak berwenang memindahkan tugas dari ${from} ke ${to}.`;
   }
 
   return `Transisi status dari ${from} ke ${to} tidak diizinkan.`;
 }
 
-/**
- * Menentukan apakah role berhak membuat task baru di papan/tasklist.
- * Hanya Technical Lead dan Project Manager yang berwenang membuat task baru.
- */
 export function canCreateTaskRole(role?: UserRole | null): boolean {
   return role === "TECHNICAL_LEAD" || role === "PROJECT_MANAGER";
 }
 
-/**
- * Menentukan apakah role berhak mengelola struktur Module & Feature.
- */
 export function canManageHierarchyRole(role?: UserRole | null): boolean {
   return role === "TECHNICAL_LEAD" || role === "PROJECT_MANAGER";
 }
 
-/**
- * Menentukan apakah role berhak melakukan Release Approval (`DRAFT -> RELEASED`).
- */
 export function canApproveReleaseRole(role?: UserRole | null): boolean {
   return role === "TECHNICAL_LEAD" || role === "PROJECT_MANAGER";
 }
 
-/**
- * Menentukan apakah role berhak mengirim log Code Review atau QA Testing.
- */
 export function canRoleSubmitReview(
   role: UserRole | null | undefined,
   reviewType: ReviewType,
+  task?: Task | null,
+  userId?: string | null,
 ): boolean {
-  if (!role || role === "DEVELOPER") return false;
-  if (reviewType === "CODE_REVIEW") {
-    return role === "TECHNICAL_LEAD" || role === "PROJECT_MANAGER";
+  if (!role) return false;
+  const isStageOne = reviewType === "CODE_REVIEW" || reviewType === "RESULT_REVIEW";
+  if (task && userId) {
+    const assignedId = isStageOne ? task.reviewerId : task.testerId;
+    if (assignedId && assignedId === userId) return true;
   }
-  return role === "TESTER" || role === "TECHNICAL_LEAD" || role === "PROJECT_MANAGER";
-}
-
-/**
- * Menghitung man-hours progress (total vs selesai) untuk kumpulan task (fitur/modul).
- */
-export function calculateTasksProgress(tasks: Task[] = []): { totalHours: number; doneHours: number; formattedText: string } {
-  const totalHours = tasks.reduce((sum, t) => sum + (Number(t.estimated_man_hours) || 0), 0);
-  const doneHours = tasks
-    .filter((t) => t.status === "DONE")
-    .reduce((sum, t) => sum + (Number(t.estimated_man_hours) || 0), 0);
-  return {
-    totalHours,
-    doneHours,
-    formattedText: `${doneHours.toFixed(0)} / ${totalHours.toFixed(0)} Jam`,
-  };
+  if (role === "TECHNICAL_LEAD" || role === "PROJECT_MANAGER") return true;
+  if (role === "TESTER" && !isStageOne) return true;
+  return false;
 }

@@ -5,6 +5,7 @@ import TaskService from "@/Services/TaskService";
 import { TASK_QUERY_KEYS } from "@/Constants/TaskConstant";
 import { PROGRESS_QUERY_KEYS } from "@/Constants/ProgressConstant";
 import { getErrorMessage } from "@/Utils/errorHandler";
+import type { ApiDependencyConflictError, ApiValidationError } from "@/Types/api";
 import type { Task, TaskStatus } from "@/Types/task";
 
 export interface UpdateStatusPayload {
@@ -12,14 +13,27 @@ export interface UpdateStatusPayload {
   status: TaskStatus;
   assigneeId?: string | null;
   assigneeName?: string | null;
+  confirmWarnings?: boolean;
 }
 
 export const useUpdateTaskStatus = (onSuccess?: () => void) => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ taskId, status, assigneeId, assigneeName }: UpdateStatusPayload) => {
-      const response = await TaskService.updateStatus(taskId, status, assigneeId, assigneeName);
+    mutationFn: async ({
+      taskId,
+      status,
+      assigneeId,
+      assigneeName,
+      confirmWarnings,
+    }: UpdateStatusPayload) => {
+      const response = await TaskService.updateStatus(
+        taskId,
+        status,
+        assigneeId,
+        assigneeName,
+        confirmWarnings,
+      );
       if (!response.success && response.status !== "success") {
         throw new Error(response.message || `Gagal mengubah status tugas ke ${status}`);
       }
@@ -40,8 +54,8 @@ export const useUpdateTaskStatus = (onSuccess?: () => void) => {
               ? {
                   ...task,
                   status: variables.status,
-                  assignee_id: variables.assigneeId ?? task.assignee_id,
-                  assignee_name: variables.assigneeName ?? task.assignee_name,
+                  assigneeId: variables.assigneeId ?? task.assigneeId,
+                  assigneeName: variables.assigneeName ?? task.assigneeName,
                 }
               : task,
           ),
@@ -57,6 +71,16 @@ export const useUpdateTaskStatus = (onSuccess?: () => void) => {
       context?.previousLists?.forEach(([queryKey, data]) => {
         queryClient.setQueryData(queryKey, data);
       });
+      const maybeConflict = error as Partial<ApiDependencyConflictError>;
+      if (maybeConflict?.isDependencyConflict) {
+        // Handled interactively via DependencyGuardModal (409 WARNING)
+        return;
+      }
+      const maybeVal = error as Partial<ApiValidationError>;
+      if (maybeVal?.isValidationError && maybeVal.validationErrors?.dependencies) {
+        // Handled interactively via DependencyGuardModal (422 HARD_BLOCK)
+        return;
+      }
       toast.error(getErrorMessage(error, "Gagal memperbarui status tugas"));
     },
     onSettled: async () => {
@@ -67,4 +91,3 @@ export const useUpdateTaskStatus = (onSuccess?: () => void) => {
 };
 
 export default useUpdateTaskStatus;
-

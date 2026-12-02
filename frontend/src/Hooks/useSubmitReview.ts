@@ -23,7 +23,7 @@ export const useSubmitReview = (taskId?: string, onSuccess?: () => void) => {
       if (variables.result === "REJECTED") {
         toast.warning(
           response.message ||
-            "Pemeriksaan ditolak. Tugas otomatis dikembalikan ke kolom DEVELOPMENT (Alur Rework)!",
+            "Pemeriksaan ditolak. Tugas otomatis dikembalikan ke kolom Dikerjakan (IN_PROGRESS · Alur Rework)!",
         );
       } else {
         toast.success(response.message || "Pemeriksaan berhasil lolos (PASSED)!");

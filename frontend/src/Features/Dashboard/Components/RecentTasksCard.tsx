@@ -37,7 +37,7 @@ export const RecentTasksCard = memo<RecentTasksCardProps>(
             >
               <div className="flex items-center gap-2 min-w-0">
                 <Badge variant="primary" size="sm" shape="rounded" mono>
-                  {task.task_code}
+                  {task.taskCode}
                 </Badge>
                 <span className="font-medium text-foreground truncate">{task.title}</span>
               </div>
@@ -47,7 +47,7 @@ export const RecentTasksCard = memo<RecentTasksCardProps>(
                   {task.status}
                 </Badge>
                 <span className="text-[11px] font-mono text-muted-foreground">
-                  {formatManHours(task.estimated_man_hours)}
+                  {formatManHours(task.estimatedManHours)}
                 </span>
               </div>
             </div>

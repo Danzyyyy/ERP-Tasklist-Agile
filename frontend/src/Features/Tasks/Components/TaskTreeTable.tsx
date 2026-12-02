@@ -3,6 +3,7 @@ import React, { memo } from "react";
 import { useNavigate } from "react-router-dom";
 import { TaskTreeRow, type TreeItem } from "./TaskTreeRow";
 import type { Task } from "@/Types/task";
+import { getReleaseState } from "@/Utils/taskUtils";
 import { Button } from "@/Components/Elements/Button";
 import {
   DataTable,
@@ -45,14 +46,16 @@ export const TaskTreeTable = memo<TaskTreeTableProps>(
       (item): item is Extract<TreeItem, { kind: "TASK" }> => item.kind === "TASK",
     );
     const totalTasksCount = taskItems.length;
-    const draftTasks = taskItems.filter((t) => t.data.status === "DRAFT");
+    const draftTasks = taskItems.filter(
+      (t) => t.data.status === "TODO" && getReleaseState(t.data) !== "RELEASED",
+    );
     const doneTasksCount = taskItems.filter((t) => t.data.status === "DONE").length;
     const firstPendingDraft = draftTasks[0]?.data;
 
     const footerContent = (
       <>
         <span className="text-muted-foreground font-medium">
-          {totalTasksCount} tugas ditampilkan · {draftTasks.length} Draft menunggu persetujuan ·{" "}
+          {totalTasksCount} tugas ditampilkan · {draftTasks.length} Disusun (menunggu persetujuan) ·{" "}
           {doneTasksCount} Selesai (Terkunci)
         </span>
 

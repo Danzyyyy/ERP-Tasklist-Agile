@@ -1,185 +1,147 @@
 # ERP PT. Anaheim Nimbus Universal — Modul E-4: Tasklist & Eksekusi Agile
 
-Sistem Monorepo terpadu untuk **Modul E-4: Tasklist dan Eksekusi Agile (Kelompok 4 / Kelas E)** — ERP Software PT. Anaheim Nimbus Universal.
+Sistem Monorepo terpadu untuk **Modul E-4: Tasklist dan Eksekusi Agile (Kelompok 4 / Kelas E)** — ERP Software PT. Anaheim Nimbus Universal (versi kontrak **Alur Sistem E-4 v1.5**).
 
-Modul ini mengimplementasikan pengelolaan hierarki tugas (*Module &rarr; Feature &rarr; Task*), papan eksekusi Kanban 5-kolom, gerbang Dual-Approval rilis tugas (TL & PM), otomasi jalur *rework* ketika tugas gagal uji/review, verifikasi dua tahap Definition of Done (Ceklis PM & Sign-off TL), serta mesin kalkulasi matematis progres *deliverable*.
+Modul ini mengelola hierarki pekerjaan (*Module &rarr; Feature (opsional) &rarr; Task*), papan Kanban **4 kolom** (`TODO`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`) ditambah status `CANCELLED` melalui change log MoM D-3, gerbang Dual-Approval TL & PM terintegrasi E-3 (`execution-readiness`), sub-tahap `IN_REVIEW` per `taskType`, ceklis PM 3 sub-item + sign-off TL, dependensi `HARD_BLOCK`/`WARNING`, siklus rollover mingguan, serta API downstream `API-K04-01` dan `API-K04-02`.
 
 ---
 
-## 👥 Panduan Clone & Setup untuk Rekan Tim (Collaborator Guide)
+## Kepemilikan Data & Port Layanan
 
-Ikuti langkah-langkah di bawah ini untuk mengklon dan menjalankan proyek di komputer lokal Anda:
+| Layanan | Port Default | Kepemilikan Data / Peran |
+| :--- | :--- | :--- |
+| **F-1 (Identitas & Auth)** | `4010` (Prism mock / service) | Pemilik akun, peran, dan penandatangan JWT **HS256** (`F1_JWT_SECRET`) |
+| **D-1 (Project Intake)** | `3000` | Pemilik data proyek & status registrasi (`REGISTERED`, objek langsung tanpa amplop, WIB `+07:00`) |
+| **E-3 (Planning & Readiness)** | `8000` (branch `dev`) | Pemilik baseline `APPROVED` (`planning-references`) & kesiapan eksekusi (`execution-readiness`) |
+| **F-2 (SDM / Kepegawaian)** | `8080` | Pemilik data pegawai (`employeeId` untuk assignee) |
+| **E-4 Backend (Laravel 13)** | `8001` | Pemilik modul, fitur, tugas, approval, review log, ceklis PM, dependensi, rollover & change log |
+| **E-4 Frontend (React 18 + Vite)** | `5173` | Antarmuka Kanban, Tasklist, Approval, Review, Progres, & Proyek |
 
-### 1. Prasyarat Sistem (Prerequisites)
-Pastikan lingkungan pengembangan Anda telah terinstal:
+- **`projectId` Kanonis Demo:** `01924b1e-7f32-7a81-9b12-45e8a1234567`
+- **Guard Hulu Fail-Closed:** Jika layanan hulu (D-1, E-3, F-1, F-2) tidak terjangkau saat operasi tulis/integrasi, E-4 menolak permintaan dengan **`503 UPSTREAM_UNAVAILABLE`** dan menyertakan `traceId` (`X-Trace-Id`), tanpa fallback mock.
+
+---
+
+## Prasyarat Sistem
+
 - **Git**
-- **PHP 8.2+** (direkomendasikan PHP 8.3 / 8.4) & **Composer**
-- **Node.js 18+** (direkomendasikan Node.js 20+) & **npm**
+- **PHP 8.3+** & **Composer** (teruji pada PHP 8.4.20)
+- **Node.js 18+** & **npm** (teruji pada Node.js 22.17.0)
+- Ekstensi PHP `pdo_sqlite` / `sqlite3` (atau PostgreSQL sesuai `.env`)
 
 ---
 
-### 2. Kloning Repositori
+## Panduan Instalasi & Konfigurasi (Dari Nol)
+
+### 1. Setup Backend (`backend/`)
+
 ```bash
-git clone https://github.com/Danzyyyy/ERP-Tasklist-Agile.git
-cd ERP-Tasklist-Agile
-```
-
----
-
-### 3. Setup Backend (Laravel 11 RESTful API)
-
-Buka terminal pertama dan jalankan:
-```bash
-# Pindah ke direktori backend
 cd backend
-
-# Salin file konfigurasi environment
 cp .env.example .env
-
-# Install dependensi PHP
 composer install
-
-# Generate application key
 php artisan key:generate
-
-# Inisialisasi basis data SQLite dan jalankan migrasi beserta data seeder awal
-touch database/database.sqlite
-php artisan migrate --seed
-
-# Jalankan server API backend
-php artisan serve --port=8000
 ```
-> 💡 **Info:** API backend sekarang aktif dan dapat diakses di `http://127.0.0.1:8000`.
 
----
+Lengkapi variabel environment penting di `backend/.env` (jangan pernah commit `.env`):
 
-### 4. Setup Frontend (React 18 SPA + Vite + Tailwind CSS)
+```ini
+APP_URL=http://localhost:8001
+DB_CONNECTION=sqlite
 
-Buka terminal kedua dan jalankan:
+F1_SERVICE_URL=http://127.0.0.1:4010
+F1_JWT_SECRET=<isi-secret-HS256-yang-sama-dengan-F1>
+D1_SERVICE_URL=http://127.0.0.1:3000/api/v1
+E3_SERVICE_URL=http://127.0.0.1:8000/api/v1
+E3_SERVICE_TOKEN=<token-service-untuk-E3-bila-perlu>
+F2_SERVICE_URL=http://127.0.0.1:8080/api/v1
+D1_ENFORCE_GUARD=true
+```
+
+Inisialisasi SQLite, jalankan migrasi, dan isi data demo PT Anaheim Nimbus Universal (**non-destruktif** — hindari `migrate:fresh`):
+
 ```bash
-# Pindah ke direktori frontend
+# Di Linux/macOS: touch database/database.sqlite
+# Di PowerShell Windows: New-Item -ItemType File -Path database\database.sqlite -Force
+php artisan migrate
+php artisan db:seed
+php artisan serve --host=127.0.0.1 --port=8001
+```
+
+### 2. Setup Frontend (`frontend/`)
+
+```bash
 cd frontend
-
-# Salin file konfigurasi environment
 cp .env.example .env
-
-# Install paket dependensi frontend
 npm install
-
-# Jalankan server development Vite
 npm run dev
 ```
-> 🚀 **Buka di Browser:** Buka `http://localhost:5173` pada peramban Anda. Aplikasi siap digunakan!
+
+Pastikan `frontend/.env` menggunakan `VITE_API_BASE_URL=/api/v1` agar seluruh panggilan API diteruskan melalui Vite dev proxy ke E-4 Backend (`http://127.0.0.1:8001`).
+
+Frontend berjalan di `http://localhost:5173`.
+
+### Akun Login F-1 Lokal & Panduan Pengguna
+
+- **Panduan Lengkap End-to-End:** Lihat [docs/USER_GUIDE_E4.md](docs/USER_GUIDE_E4.md).
+- **Akun Seed F-1 Aktif (`Password123!`):**
+  - `amaliyah.tl` (`TL` / `TECHNICAL_LEAD`) — Technical Lead
+  - `dwi.saputra` (`EMPLOYEE` / `ASSIGNEE`) — Pelaksana
+  - `maelani.tw` (`TW` / `ASSIGNEE`) — Technical Writer
+  - `yuril.salsabila` (`COO`) — Chief Operating Officer
+  - `super.admin` (`ADMIN`) — Super Admin
 
 ---
 
-### 5. Setup Alternatif: Docker Compose (All-in-One)
-Jika Anda memiliki Docker terinstal, seluruh stack (Backend, Database PostgreSQL, dan Frontend) dapat dijalankan hanya dengan satu perintah:
-```bash
-docker compose up -d --build
-```
-- Frontend SPA: `http://localhost:3000`
-- Backend API: `http://localhost:8000`
-- PostgreSQL: `localhost:5432`
+## Cara Menjalankan Pengujian
 
----
+### Backend (PHPUnit)
 
-## 🏛️ Struktur Arsitektur Monorepo
-
-```text
-ERP-Tasklist-Agile/
-├── backend/                                  # Laravel 11 RESTful API
-│   ├── app/
-│   │   ├── Enums/                            # ComplexityWeight, TaskStatus, ApprovalStatus, ReviewType, UserRole
-│   │   ├── Http/
-│   │   │   ├── Controllers/Api/v1/           # TaskController, ApprovalController, ProgressController, ReviewController, ModuleController, AuthController
-│   │   │   ├── Middleware/                   # VerifyJwtToken, CheckRole (RBAC HTTP 403)
-│   │   │   └── Requests/                     # StoreTaskRequest, ApprovalRequest, ReviewLogRequest
-│   │   ├── Models/                           # Module, Feature, Task, TaskApproval, TaskDependency, TaskReviewLog
-│   │   └── Services/                         # ProgressCalculationService, TaskStateMachineService
-│   ├── database/
-│   │   ├── migrations/                       # 6 Skema Migrasi Tabel (Primary & Foreign Key UUID v7)
-│   │   └── seeders/DatabaseSeeder.php        # Dataset Realistis Proyek PT. Anaheim
-│   ├── routes/api.php                        # 18 RESTful Endpoints API v1
-│   └── tests/Feature/TaskAgileExecutionTest.php # PHPUnit Automated Test Suite
-├── frontend/                                 # React 18+ SPA (Vite + TypeScript + Tailwind)
-│   ├── src/
-│   │   ├── components/                       # KanbanBoard, KanbanCard, TaskTree, Modals, Navbar
-│   │   ├── hooks/                            # useTasks, useProgress, useApprovals (TanStack Query)
-│   │   ├── services/apiClient.ts             # Axios Client dengan Interceptor Bearer Token
-│   │   ├── types/                            # task.types.ts, api.types.ts
-│   │   └── pages/                            # DashboardPage, TasklistTreePage, AgileBoardPage
-│   ├── Dockerfile & nginx.conf
-└── docker-compose.yml                        # Orkestrasi Kontainer Backend, Postgres, & Frontend
-```
-
----
-
-## 📋 8 Aturan Bisnis Kontrak Spesifikasi (Modul E-4)
-
-1. **Hierarki Data SOP-05 / Q-13**:
-   - `Module` &rarr; `Feature` *(opsional/nullable)* &rarr; `Task`.
-2. **Parameter Task Terstandarisasi (Q-01, Q-02, Q-11)**:
-   - Bobot Kompleksitas: `LOW`, `MEDIUM`, `HIGH`.
-   - Estimasi Beban: `estimated_man_hours` (desimal jam kerja riil) dan `actual_man_hours`.
-   - Kepatuhan SLA: `target_deadline` (tenggat H-1 deliverable).
-3. **Mekanisme Dual-Approval Task Release (FTR-K04-03 / Q-04)**:
-   - Tugas baru berstatus `DRAFT`.
-   - Wajib disetujui terpisah oleh role `TECHNICAL_LEAD` dan `PROJECT_MANAGER`.
-   - Hanya beralih ke `RELEASED` setelah kedua pihak memberikan persetujuan (`APPROVED`). Jika ditolak, status terkunci di `DRAFT` dengan catatan revisi.
-4. **Agile Kanban Board 5 Kolom (FTR-K04-04 / SOP-08)**:
-   - 5 Kolom terstandarisasi: `RELEASED` &rarr; `DEVELOPMENT` &rarr; `CODE_REVIEW` &rarr; `TESTING` &rarr; `DONE`.
-   - Kartu tugas hanya dapat ditarik ke `DEVELOPMENT` setelah menetapkan pelaksana (PIC assignee).
-5. **Otomasi Jalur Rework (FTR-K04-05 / Q-05)**:
-   - Hasil Code Review dan QA Testing dicatat secara manual.
-   - Jika hasil pengujian bernilai `REJECTED`, kartu tugas **otomatis dikembalikan ke `DEVELOPMENT`** dengan penanda *"Rework/Revisi"*.
-6. **Verifikasi Dua Gerbang Definition of Done (FTR-K04-06 / Q-06, Q-07)**:
-   - **Gerbang 1 (PM)**: Project Manager memvalidasi ceklis kelayakan (`is_pm_verified = true`).
-   - **Gerbang 2 (TL)**: Technical Lead melakukan otorisasi *sign-off* akhir (`is_tl_signed = true`), yang mengesahkan tugas resmi menjadi `DONE`.
-7. **Mesin Kalkulasi Progres Deliverable (FTR-K04-07 / Q-03 / API-K04-01)**:
-   $$\text{Progres Deliverable} = \left( \frac{\sum \text{Man-Hour Tugas DONE}}{\sum \text{Man-Hour Seluruh Tugas Deliverable}} \right) \times 100\%$$
-   - Penanganan pembagian nol otomatis menghasilkan `0.00%`.
-   - Disediakan melalui endpoint `GET /api/v1/projects/{projectId}/deliverable-progress`.
-8. **Standar Data Bersama**:
-   - Seluruh primary & foreign key menggunakan **RFC 9562 UUID v7**.
-   - Timestamp menggunakan format standar **RFC 3339 / ISO 8601 UTC**.
-   - Otentikasi header `Authorization: Bearer <token>` dengan klaim peran Modul F-1.
-
----
-
-## 🧪 Menjalankan Automated Test Backend
-
-Untuk memastikan semua aturan bisnis dan endpoint berjalan sesuai kontrak:
 ```bash
 cd backend
-php artisan test --filter=TaskAgileExecutionTest
+php artisan test
+# atau pada Windows PowerShell:
+php vendor/bin/phpunit
 ```
-Pengujian mencakup:
-- Inisialisasi status `DRAFT` dan approval records.
-- Gerbang Dual-Approval TL & PM.
-- Otomasi pembalikan alur Rework ke kolom `DEVELOPMENT`.
-- Validasi ceklis PM sebelum otorisasi sign-off TL.
-- Perhitungan formula progres deliverable matematis.
+
+Cakupan test suite:
+- `JwtAuthTest`: verifikasi HS256 lokal (`F1_JWT_SECRET`), cek `exp`/`nbf`, penolakan token palsu/kedaluwarsa (`401`), pemetaan role F-1 (`PM` &rarr; `PROJECT_MANAGER`, `TL` &rarr; `TECHNICAL_LEAD`, `EMPLOYEE`/`SPECIALIST` &rarr; `ASSIGNEE`), serta route `/auth/demo-tokens` tidak aktif (`404`).
+- `D1GuardTest`: guard D-1 fail-closed (`503 UPSTREAM_UNAVAILABLE` bila D-1 mati, `201` bila `REGISTERED`, `422` bila status bukan `REGISTERED`).
+- `TaskStatusMigrationTest`, `TaskReviewStagesTest`, `TaskValidationTest`: migrasi enum 4 status + rollback, sub-tahap `IN_REVIEW` per `taskType` (`CODE_REVIEW` &rarr; `QA_TESTING` vs `RESULT_REVIEW` &rarr; `ACCEPTANCE_REVIEW`), ceklis PM 3 sub-item, estimasi min `0.5` jam, dan tenggat H-1 kalender.
+- `DownstreamContractTest` & `ProgressPerformanceTest`: kontrak JSON v1.5 `API-K04-01` (`deliverable-progress`) & `API-K04-02` (`projects/{projectId}/tasks`) dan benchmark query progres **p95 < 200ms**.
+- `TaskDependencyTest`, `WeeklyRolloverAndChangeLogTest`, `E3PlanningReferencesTest`, `F2EmployeeClientTest`, `ExternalIntegrationTest`, `TaskReleaseWithE3ReadinessTest`.
+
+### Frontend (Typecheck & Build)
+
+```bash
+cd frontend
+npx tsc --noEmit
+npm run build
+```
 
 ---
 
-## 🔑 Demo Role Switcher (Simulasi Modul F-1)
+## Cara Menjalankan Demo 5 Service
 
-Aplikasi dilengkapi tombol beralih peran instan di pojok kanan atas navbar:
-- **Technical Lead**: `Fauzan (TL)` &bull; Token: `mock_tl` *(Otoritas Dual-Approval & Sign-off Final)*
-- **Project Manager**: `Tubagus M. Wildan (PM)` &bull; Token: `mock_pm` *(Otoritas Dual-Approval & Ceklis PM)*
-- **Frontend Developer**: `Ariel (Dev)` &bull; Token: `mock_dev` *(Eksekusi Development & Pengajuan Review)*
-- **Backend Developer**: `Muhamad Fajri (BE)` &bull; Token: `mock_fajri` *(Eksekusi Backend & Integrasi API)*
-- **QA Tester**: `Valdric (QA)` &bull; Token: `mock_tester` *(Pengujian QA & Pemicu Alur Rework)*
+Dari direktori induk `D:\ERP` (PowerShell):
+
+```powershell
+.\run_demo_services.ps1
+```
+
+Script menjalankan migrasi non-destruktif (`php artisan migrate --force`) dan menyalakan 5 service secara berurutan dengan verifikasi port/HTTP:
+1. **D-1** (`http://127.0.0.1:3000/api/v1`)
+2. **F-1 Prism Mock** (`http://127.0.0.1:4010`)
+3. **E-3** (`http://127.0.0.1:8000/api/v1`)
+4. **E-4 Backend** (`http://127.0.0.1:8001/api/v1`)
+5. **E-4 Frontend** (`http://localhost:5173`)
 
 ---
 
-## 🌿 Standar Kontribusi Git (Collaboration Guidelines)
+## Ringkasan Alur Bisnis & Endpoint Utama (v1.5)
 
-Sebelum melakukan push atau pull request:
-1. Buat branch baru dari `main` dengan konvensi:
-   - `feat/nama-fitur` (untuk penambahan fitur baru)
-   - `fix/nama-perbaikan` (untuk perbaikan bug)
-2. Pastikan test backend lolos (`php artisan test`).
-3. Pastikan build frontend tidak ada error (`npm run build`).
-4. Buat Pull Request ke branch `main` dengan menyertakan deskripsi perubahan.
+1. **Auth & Identitas (F-1):** `POST /api/v1/auth/login`, `GET /api/v1/auth/me`, `GET /api/v1/identity/accounts/{accountId}`, `GET /api/v1/accounts/{accountId}/role`.
+2. **Modul, Fitur & Baseline E-3:** `GET/POST /api/v1/modules`, `POST /api/v1/modules/{moduleId}/features`, `POST /api/v1/projects/{projectId}/modules/seed-from-baseline`, `GET /api/v1/projects/{projectId}/planning-references`.
+3. **Tugas & Dual-Approval:** `GET/POST /api/v1/tasks`, `GET /api/v1/tasks/hierarchy`, `GET/POST /api/v1/tasks/{taskId}/approvals`, `PATCH /api/v1/tasks/{taskId}/assign` (terintegrasi F-2 `GET /api/v1/employees`).
+4. **Kanban 4 Status & Review Sub-Stage:** `PATCH /api/v1/tasks/{id}/status` (`TODO`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`), `POST /api/v1/tasks/{taskId}/reviews`, `PATCH /api/v1/tasks/{taskId}/pm-verify`, `PATCH /api/v1/tasks/{taskId}/tl-signoff`.
+5. **Dependensi & Rollover:** `GET/POST/DELETE /api/v1/tasks/{taskId}/dependencies`, `POST /api/v1/projects/{projectId}/weekly-rollover`, `PATCH /api/v1/tasks/{taskId}/active-change` (wajib `mom_reference_id` D-3), `GET /api/v1/tasks/{taskId}/change-logs`.
+6. **Kontrak Downstream:** `GET /api/v1/projects/{projectId}/deliverable-progress` (`API-K04-01`) dan `GET /api/v1/projects/{projectId}/tasks` (`API-K04-02`). Contoh payload berada di `docs/api/examples/`.

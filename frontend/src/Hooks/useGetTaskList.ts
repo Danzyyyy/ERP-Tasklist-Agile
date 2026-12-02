@@ -2,6 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import TaskService from "@/Services/TaskService";
 import { TASK_QUERY_KEYS } from "@/Constants/TaskConstant";
+import { DEFAULT_PROJECT_ID } from "@/Constants/CommonConstant";
 import { useProject } from "@/Contexts/ProjectContext";
 import type { TaskQueryParams, Task } from "@/Types/task";
 
@@ -14,12 +15,12 @@ export const useGetTaskList = (params: TaskQueryParams = {}) => {
       const response = await TaskService.getAll(params);
       const rawTasks = response.data || [];
 
-      // Saring tugas yang terikat dengan proyek aktif
       return rawTasks.filter((t) => {
-        if (t.module?.project_id) {
-          return t.module.project_id === activeProjectId;
+        const taskProjId = t.projectId || t.module?.projectId;
+        if (taskProjId) {
+          return taskProjId === activeProjectId;
         }
-        return activeProjectId === "PROJ-ERP-01";
+        return activeProjectId === DEFAULT_PROJECT_ID;
       });
     },
     staleTime: 1000 * 30,

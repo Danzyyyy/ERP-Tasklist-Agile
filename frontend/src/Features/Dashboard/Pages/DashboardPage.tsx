@@ -11,6 +11,7 @@ import { useDocumentTitle } from "@/Hooks/useDocumentTitle";
 import { ROUTE_PATHS } from "@/Constants/RouteConstant";
 import { Button } from "@/Components/Elements/Button";
 import { Card } from "@/Components/Elements/Card";
+import { ApiErrorBanner } from "@/Components/Shared/ApiErrorBanner";
 import ModuleDeliverableCard from "../Components/ModuleDeliverableCard";
 import { PriorityTasksCard } from "../Components/PriorityTasksCard";
 import { StageComplexityCard } from "../Components/StageComplexityCard";
@@ -26,10 +27,23 @@ export const DashboardPage: React.FC = () => {
 
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { activeProjectId, activeProject } = useProject();
-  const { effectiveMetrics, tasks, goToTasks, goToKanban } = useDashboardOverview();
-  const { data: modules = [] } = useGetModuleList();
-  const { data: readiness } = useExecutionReadiness(activeProjectId);
+  const { activeProjectId, activeProject, guardError, refetchGuard } = useProject();
+  const { effectiveMetrics, tasks, error: overviewError, refetch: refetchOverview, goToTasks, goToKanban } =
+    useDashboardOverview();
+  const { data: modules = [], error: modulesError, refetch: refetchModules } = useGetModuleList();
+  const {
+    data: readiness,
+    error: readinessError,
+    refetch: refetchReadiness,
+  } = useExecutionReadiness(activeProjectId);
+
+  const pageError = overviewError || modulesError || readinessError || guardError;
+  const handleRetryDashboard = () => {
+    void refetchOverview();
+    void refetchModules();
+    void refetchReadiness();
+    void refetchGuard();
+  };
 
   const {
     activeTasksCount,
@@ -43,9 +57,9 @@ export const DashboardPage: React.FC = () => {
   } = useDashboardMetrics(tasks, effectiveMetrics.progressPercentage);
 
   const handleTaskClick = (t: Task) => {
-    if (t.status === "DRAFT") {
+    if (t.status === "TODO") {
       goToTasks();
-    } else if (t.status === "CODE_REVIEW" || t.status === "TESTING") {
+    } else if (t.status === "IN_REVIEW") {
       navigate(ROUTE_PATHS.REVIEWS);
     } else {
       goToKanban();
@@ -79,6 +93,8 @@ export const DashboardPage: React.FC = () => {
           </Button>
         </Card>
 
+        {Boolean(pageError) && <ApiErrorBanner error={pageError} onRetry={handleRetryDashboard} />}
+
         {/* 1. Tugas Prioritas */}
         <PriorityTasksCard
           tasks={priorityTasks}
@@ -102,25 +118,42 @@ export const DashboardPage: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            {modules.map((m) => {
-              const featureSummary =
-                m.features && m.features.length > 0
-                  ? m.features.map((f) => f.name).join(" · ")
-                  : "Tugas Mandiri (Tingkat Modul)";
+            {(effectiveMetrics.moduleBreakdown.length > 0
+              ? effectiveMetrics.moduleBreakdown.map((mb) => {
+                  const matchedMod = modules.find((m) => m.id === mb.moduleId);
+                  const featureSummary =
+                    matchedMod?.features && matchedMod.features.length > 0
+                      ? matchedMod.features.map((f) => f.name).join(" · ")
+                      : "Tugas Mandiri (Tingkat Modul)";
+                  return (
+                    <ModuleDeliverableCard
+                      key={mb.moduleId}
+                      moduleId={mb.moduleId}
+                      moduleCode={mb.moduleCode}
+                      moduleName={mb.moduleName}
+                      featureSummary={featureSummary}
+                      breakdown={mb}
+                    />
+                  );
+                })
+              : modules.map((m) => {
+                  const featureSummary =
+                    m.features && m.features.length > 0
+                      ? m.features.map((f) => f.name).join(" · ")
+                      : "Tugas Mandiri (Tingkat Modul)";
 
-              return (
-                <ModuleDeliverableCard
-                  key={m.id}
-                  moduleId={m.id}
-                  moduleCode={m.code}
-                  moduleName={m.name}
-                  featureSummary={featureSummary}
-                  tlName="Fauzan (TL)"
-                />
-              );
-            })}
+                  return (
+                    <ModuleDeliverableCard
+                      key={m.id}
+                      moduleId={m.id}
+                      moduleCode={m.code}
+                      moduleName={m.name}
+                      featureSummary={featureSummary}
+                    />
+                  );
+                }))}
 
-            {modules.length === 0 && (
+            {effectiveMetrics.moduleBreakdown.length === 0 && modules.length === 0 && (
               <Card size="md" padding="lg" dashed className="col-span-2 space-y-1">
                 <p className="text-xs font-semibold text-foreground text-center">Belum ada modul terdaftar</p>
                 <p className="text-[11px] text-muted-foreground text-center">
@@ -142,7 +175,7 @@ export const DashboardPage: React.FC = () => {
         {/* 4. Tugas Berisiko & Tenggat Kritis */}
         <AtRiskTasksCard
           tasks={atRiskTasks}
-          tasksAtRiskOrOverdueCount={effectiveMetrics.tasksAtRiskOrOverdue}
+          tasksAtRiskOrOverdueCount={atRiskTasks.filter((t) => t.isOverdue || t.daysRemaining <= 2).length}
           onViewTasklist={goToTasks}
         />
 

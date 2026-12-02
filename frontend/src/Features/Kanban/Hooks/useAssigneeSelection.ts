@@ -1,18 +1,10 @@
 // src/Features/Kanban/Hooks/useAssigneeSelection.ts
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/Hooks/useAuth";
-import { DEMO_DEVELOPERS } from "../Constants/KanbanConstant";
+import useGetEmployees from "@/Hooks/useGetEmployees";
+import { isExecutorRole } from "@/Utils/taskUtils";
 import type { Task } from "@/Types/task";
-
-function getDefaultAssigneeId(task?: Task | null, userId?: string, userRole?: string | null): string {
-  if (task?.assignee_id && DEMO_DEVELOPERS.some((d) => d.id === task.assignee_id)) {
-    return task.assignee_id;
-  }
-  if (userRole === "DEVELOPER" && userId && DEMO_DEVELOPERS.some((d) => d.id === userId)) {
-    return userId;
-  }
-  return DEMO_DEVELOPERS[0].id;
-}
+import type { F2Employee } from "@/Services/EmployeeService";
 
 export function useAssigneeSelection(
   onConfirm: (assigneeId: string, assigneeName: string) => void,
@@ -21,43 +13,67 @@ export function useAssigneeSelection(
   isOpen?: boolean,
 ) {
   const { user, role } = useAuth();
-  const isDeveloper = role === "DEVELOPER";
+  const isExecutor = isExecutorRole(role);
+  const {
+    data: f2Employees = [],
+    isLoading: isLoadingEmployees,
+    error: employeesError,
+    refetch: refetchEmployees,
+  } = useGetEmployees();
 
-  // Filter developers based on role guard: Developer can only assign themselves
-  const availableDevelopers = isDeveloper && user?.id
-    ? DEMO_DEVELOPERS.filter((d) => d.id === user.id)
-    : DEMO_DEVELOPERS;
+  const availableEmployees = useMemo<F2Employee[]>(() => {
+    if (isExecutor && user?.id) {
+      const matched = f2Employees.find((e) => e.employeeId === user.id);
+      if (matched) return [matched];
+      return [
+        {
+          employeeId: user.id,
+          name: user.name || "Pelaksana Aktif",
+          position: "Pelaksana Tugas",
+          status: "ACTIVE",
+        },
+      ];
+    }
+    return f2Employees;
+  }, [f2Employees, isExecutor, user?.id, user?.name]);
 
-  const [selectedId, setSelectedId] = useState<string>(() =>
-    getDefaultAssigneeId(task, user?.id, role),
-  );
+  const [selectedId, setSelectedId] = useState<string>("");
 
   useEffect(() => {
-    if (isOpen) {
-      if (isDeveloper && user?.id) {
-        setSelectedId(user.id);
-      } else {
-        setSelectedId(getDefaultAssigneeId(task, user?.id, role));
-      }
+    if (!isOpen) return;
+    if (isExecutor && user?.id) {
+      setSelectedId(user.id);
+      return;
     }
-  }, [isOpen, task, user?.id, role, isDeveloper]);
+    if (task?.assigneeId && availableEmployees.some((e) => e.employeeId === task.assigneeId)) {
+      setSelectedId(task.assigneeId);
+      return;
+    }
+    if (availableEmployees.length > 0) {
+      setSelectedId(availableEmployees[0].employeeId);
+    } else {
+      setSelectedId("");
+    }
+  }, [isOpen, task?.assigneeId, user?.id, isExecutor, availableEmployees]);
 
   const handleConfirm = () => {
-    const dev = availableDevelopers.find((d) => d.id === selectedId) || availableDevelopers[0];
-    if (dev) {
-      onConfirm(dev.id, dev.name);
-    }
+    const emp =
+      availableEmployees.find((e) => e.employeeId === selectedId) || availableEmployees[0];
+    if (!emp) return;
+    onConfirm(emp.employeeId, emp.name);
     onClose();
   };
 
   return {
     selectedId,
     setSelectedId,
-    developers: availableDevelopers,
-    isDeveloperSelfAssign: isDeveloper,
+    employees: availableEmployees,
+    isLoadingEmployees,
+    employeesError,
+    refetchEmployees,
+    isDeveloperSelfAssign: isExecutor,
     handleConfirm,
   };
 }
 
 export default useAssigneeSelection;
-

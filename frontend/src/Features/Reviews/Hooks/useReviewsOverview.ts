@@ -3,10 +3,12 @@ import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import TaskService from "@/Services/TaskService";
 import { TASK_QUERY_KEYS } from "@/Constants/TaskConstant";
+import { DEFAULT_PROJECT_ID } from "@/Constants/CommonConstant";
 import { useProject } from "@/Contexts/ProjectContext";
+import { getReviewStageStatus } from "@/Utils/taskUtils";
 import type { Task } from "@/Types/task";
 
-export type ReviewTabType = "ALL" | "CODE_REVIEW" | "TESTING" | "SIGNOFF";
+export type ReviewTabType = "ALL" | "STAGE_1" | "STAGE_2" | "SIGNOFF";
 
 export function useReviewsOverview() {
   const { activeProjectId } = useProject();
@@ -16,10 +18,11 @@ export function useReviewsOverview() {
   const [activeSignOffTask, setActiveSignOffTask] = useState<Task | null>(null);
   const [activeDetailTask, setActiveDetailTask] = useState<Task | null>(null);
 
-  // Single query: Terikat ke activeProjectId dan disaring HANYA untuk tahap Review & Testing riil
   const {
     data: allReviewTasks = [],
     isLoading,
+    isError,
+    error,
     refetch,
   } = useQuery({
     queryKey: [...TASK_QUERY_KEYS.all, "reviews", activeProjectId],
@@ -27,57 +30,70 @@ export function useReviewsOverview() {
       const res = await TaskService.getAll();
       const rawTasks = res.data || [];
 
-      // Saring berdasarkan proyek aktif
       const projectTasks = rawTasks.filter((t) => {
-        if (t.module?.project_id) {
-          return t.module.project_id === activeProjectId;
+        const projId = t.projectId || t.module?.projectId;
+        if (projId) {
+          return projId === activeProjectId;
         }
-        return activeProjectId === "PROJ-ERP-01";
+        return activeProjectId === DEFAULT_PROJECT_ID;
       });
 
-      // Saring HANYA status yang berada dalam tahap Review & Testing:
-      // 1. CODE_REVIEW
-      // 2. TESTING
-      // 3. DONE (telah disahkan)
-      // Tugas DRAFT, RELEASED, dan DEVELOPMENT tidak boleh masuk antrean review!
-      return projectTasks.filter(
-        (t) =>
-          t.status === "CODE_REVIEW" ||
-          t.status === "TESTING" ||
-          t.status === "DONE",
-      );
+      return projectTasks.filter((t) => t.status === "IN_REVIEW" || t.status === "DONE");
     },
   });
 
-  // Hitung jumlah antrean per tab berdasarkan tugas riil yang relevan
+  // Hitung antrean sub-tahap berdasarkan reviewType + reviewLogs
   const tabCounts = useMemo(() => {
-    let codeReview = 0;
-    let testing = 0;
+    let stage1 = 0;
+    let stage2 = 0;
     let signoff = 0;
 
     allReviewTasks.forEach((t) => {
-      if (t.status === "CODE_REVIEW") codeReview++;
-      if (t.status === "TESTING") testing++;
-      if (t.status === "TESTING" || t.status === "DONE") signoff++;
+      if (t.status === "DONE") {
+        signoff++;
+        return;
+      }
+      if (t.status === "IN_REVIEW") {
+        const prog = getReviewStageStatus(t);
+        if (!prog.stage1Passed) {
+          stage1++;
+        } else if (!prog.stage2Passed) {
+          stage2++;
+        } else {
+          signoff++;
+        }
+      }
     });
 
     return {
-      codeReview,
-      testing,
+      stage1,
+      stage2,
       signoff,
       all: allReviewTasks.length,
     };
   }, [allReviewTasks]);
 
-  // Tasks yang relevan sesuai tab aktif
   const relevantTasks = useMemo(() => {
     switch (tab) {
-      case "CODE_REVIEW":
-        return allReviewTasks.filter((t) => t.status === "CODE_REVIEW");
-      case "TESTING":
-        return allReviewTasks.filter((t) => t.status === "TESTING");
+      case "STAGE_1":
+        return allReviewTasks.filter((t) => {
+          if (t.status !== "IN_REVIEW") return false;
+          return !getReviewStageStatus(t).stage1Passed;
+        });
+      case "STAGE_2":
+        return allReviewTasks.filter((t) => {
+          if (t.status !== "IN_REVIEW") return false;
+          const prog = getReviewStageStatus(t);
+          return prog.stage1Passed && !prog.stage2Passed;
+        });
       case "SIGNOFF":
-        return allReviewTasks.filter((t) => t.status === "TESTING" || t.status === "DONE");
+        return allReviewTasks.filter((t) => {
+          if (t.status === "DONE") return true;
+          if (t.status === "IN_REVIEW") {
+            return getReviewStageStatus(t).bothPassed;
+          }
+          return false;
+        });
       case "ALL":
       default:
         return allReviewTasks;
@@ -86,14 +102,14 @@ export function useReviewsOverview() {
 
   const getEmptyMessage = () => {
     switch (tab) {
-      case "CODE_REVIEW":
-        return "Tidak Ada Tugas Dalam Antrean Code Review. Tarik kartu tugas ke kolom Code Review pada Papan Kanban untuk memulai peninjauan kode oleh TL atau PM.";
-      case "TESTING":
-        return "Tidak Ada Tugas Dalam Antrean QA Testing. Pindahkan tugas ke kolom Testing untuk memulai validasi pengujian dan skenario alur rework.";
+      case "STAGE_1":
+        return "Tidak ada tugas di Sub-Tahap 1 (CODE_REVIEW / RESULT_REVIEW).";
+      case "STAGE_2":
+        return "Tidak ada tugas di Sub-Tahap 2 (QA_TESTING / ACCEPTANCE_REVIEW).";
       case "SIGNOFF":
-        return "Tidak Ada Tugas Dalam Gerbang Sign-Off. Tugas dalam tahap Testing yang siap diverifikasi PM dan disahkan TL akan muncul di sini.";
+        return "Tidak ada tugas yang siap di Gerbang Ceklis PM & Sign-Off DONE.";
       default:
-        return "Tidak Ada Tugas Dalam Antrean Pemeriksaan. Tarik kartu tugas ke kolom Code Review atau Testing pada Papan Kanban untuk memulai pengujian dan alur rework.";
+        return "Tidak ada tugas dalam antrean IN_REVIEW atau DONE pada proyek aktif.";
     }
   };
 
@@ -103,6 +119,8 @@ export function useReviewsOverview() {
     tabCounts,
     relevantTasks,
     isLoading,
+    isError,
+    error,
     refetch,
     getEmptyMessage,
     activeReviewTask,

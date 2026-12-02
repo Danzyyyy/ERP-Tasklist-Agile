@@ -61,7 +61,7 @@ export const SprintSummaryCard = memo<SprintSummaryCardProps>(
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="text-sm font-black text-foreground leading-tight">{percent}%</span>
+              <span className="text-sm font-black text-foreground leading-tight">{percent}</span>
               <span className="text-[8px] uppercase font-bold tracking-wider text-muted-foreground leading-tight">
                 DELIVERABLE
               </span>
@@ -75,7 +75,10 @@ export const SprintSummaryCard = memo<SprintSummaryCardProps>(
             </div>
             <p className="text-xs text-muted-foreground mt-0.5">Jam man-hour selesai</p>
             <p className="text-xs font-semibold text-foreground mt-1">
-              {metrics.completedTasks} dari {metrics.totalTasks} tugas telah disahkan
+              {metrics.completedTasks} dari {metrics.totalTasks} tugas selesai
+            </p>
+            <p className="text-[11px] text-muted-foreground mt-0.5">
+              Dibatalkan (di luar denominator): <b>{metrics.cancelledTasks}</b>
             </p>
           </div>
         </div>
@@ -86,18 +89,15 @@ export const SprintSummaryCard = memo<SprintSummaryCardProps>(
         <div className="grid grid-cols-2 gap-3 text-xs">
           <div>
             <span className="text-base font-extrabold text-status-dev-text font-mono mr-1.5">
-              {String(stageStats.DEVELOPMENT).padStart(2, "0")}
+              {String(stageStats.IN_PROGRESS).padStart(2, "0")}
             </span>
-            <span className="text-muted-foreground font-medium">In progress</span>
+            <span className="text-muted-foreground font-medium">Dikerjakan</span>
           </div>
           <div>
             <span className="text-base font-extrabold text-warning-subtle-foreground font-mono mr-1.5">
-              {String(stageStats.CODE_REVIEW + stageStats.TESTING + stageStats.DRAFT).padStart(
-                2,
-                "0",
-              )}
+              {String(stageStats.IN_REVIEW + stageStats.TODO).padStart(2, "0")}
             </span>
-            <span className="text-muted-foreground font-medium">Review & Gate</span>
+            <span className="text-muted-foreground font-medium">Ditinjau &amp; TODO</span>
           </div>
         </div>
       </Card>

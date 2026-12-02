@@ -3,7 +3,12 @@ import { z } from "zod";
 
 export const SubmitReviewSchema = z
   .object({
-    review_type: z.enum(["CODE_REVIEW", "TESTING"]),
+    review_type: z.enum([
+      "CODE_REVIEW",
+      "QA_TESTING",
+      "RESULT_REVIEW",
+      "ACCEPTANCE_REVIEW",
+    ]),
     result: z.enum(["PASSED", "REJECTED"]),
     notes: z.string().optional(),
   })
@@ -12,11 +17,10 @@ export const SubmitReviewSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["notes"],
-        message: "Catatan alasan penolakan / rework wajib diisi (minimal 3 karakter).",
+        message: "Catatan temuan wajib diisi minimal 3 karakter saat menolak (REJECTED).",
       });
     }
   });
 
 export type SubmitReviewInput = z.input<typeof SubmitReviewSchema>;
 export type SubmitReviewOutput = z.output<typeof SubmitReviewSchema>;
-

@@ -30,7 +30,7 @@ class ReviewController extends Controller
         $task = Task::findOrFail($taskId);
 
         // Terminal state check
-        if ($task->status === TaskStatus::DONE) {
+        if (in_array($task->status, [TaskStatus::DONE, TaskStatus::CANCELLED], true)) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Tugas yang telah berstatus DONE tidak dapat ditinjau atau diuji ulang.',
@@ -39,28 +39,19 @@ class ReviewController extends Controller
 
         $reviewType = ReviewType::from($request->input('review_type'));
         $result = ReviewResult::from($request->input('result'));
+        $userId = (string) ($authUser['id'] ?? '');
 
-        // Role Guard: Developer cannot submit code review or testing
-        if ($userRole === 'DEVELOPER') {
+        $isStageOne = in_array($reviewType, [ReviewType::CODE_REVIEW, ReviewType::RESULT_REVIEW], true);
+        $assignedActorId = $isStageOne ? $task->reviewer_id : $task->tester_id;
+
+        $isAssignedActor = $assignedActorId !== null && $userId !== '' && $userId === $assignedActorId;
+        $isSupervisor = in_array($userRole, ['TECHNICAL_LEAD', 'PROJECT_MANAGER'], true);
+        $isLegacyUnassignedTester = $assignedActorId === null && !$isStageOne && $userRole === 'TESTER';
+
+        if (!$isAssignedActor && !$isSupervisor && !$isLegacyUnassignedTester) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Akses ditolak. Peran Developer tidak berwenang mencatat hasil pemeriksaan Code Review atau Testing.',
-            ], 403);
-        }
-
-        // Role Guard for Code Review: TL or PM
-        if ($reviewType === ReviewType::CODE_REVIEW && !in_array($userRole, ['TECHNICAL_LEAD', 'PROJECT_MANAGER'])) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Akses ditolak. Hanya peran Technical Lead dan Project Manager yang berwenang melakukan Code Review.',
-            ], 403);
-        }
-
-        // Role Guard for Testing: Tester, TL, or PM
-        if ($reviewType === ReviewType::TESTING && !in_array($userRole, ['TESTER', 'TECHNICAL_LEAD', 'PROJECT_MANAGER'])) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Akses ditolak. Hanya peran Tester, Technical Lead, dan Project Manager yang berwenang mencatat hasil pengujian QA.',
+                'message' => "Akses ditolak. Anda tidak ditugaskan sebagai pemeriksa/penguji pada tahap {$reviewType->value} untuk tugas ini.",
             ], 403);
         }
 
@@ -78,7 +69,7 @@ class ReviewController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => $result === ReviewResult::REJECTED
-                ? "Pemeriksaan {$reviewType->value} ditolak. Tugas otomatis dikembalikan ke DEVELOPMENT (Alur Rework)."
+                ? "Pemeriksaan {$reviewType->value} ditolak. Tugas otomatis dikembalikan ke IN_PROGRESS (Alur Rework)."
                 : "Pemeriksaan {$reviewType->value} berhasil lolos (PASSED).",
             'data' => [
                 'log' => $log,
@@ -103,7 +94,7 @@ class ReviewController extends Controller
 
         $task = Task::findOrFail($taskId);
 
-        if ($task->status === TaskStatus::DONE) {
+        if (in_array($task->status, [TaskStatus::DONE, TaskStatus::CANCELLED], true)) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Tugas telah resmi berstatus DONE.',
@@ -113,7 +104,8 @@ class ReviewController extends Controller
         $updatedTask = $this->stateMachine->verifyPm(
             $task,
             $authUser['id'] ?? 'pm-id',
-            $authUser['name'] ?? 'Project Manager'
+            $authUser['name'] ?? 'Project Manager',
+            $request->input('checklist')
         );
 
         return response()->json([
@@ -140,7 +132,7 @@ class ReviewController extends Controller
 
         $task = Task::findOrFail($taskId);
 
-        if ($task->status === TaskStatus::DONE) {
+        if (in_array($task->status, [TaskStatus::DONE, TaskStatus::CANCELLED], true)) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Tugas telah resmi berstatus DONE.',

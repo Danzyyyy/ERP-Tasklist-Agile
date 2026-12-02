@@ -33,7 +33,7 @@ Backend telah memperbarui dan memvalidasi seluruh aturan bisnis melalui 29 unit/
 3. **Guard Pembuatan Modul & Tugas (D-1 Project Guard):** Pembuatan Modul, Fitur, dan Tugas hanya boleh dilakukan oleh `TECHNICAL_LEAD` atau `PROJECT_MANAGER` (**HTTP 403** jika Developer/Tester) dan proyek terkait wajib berstatus `REGISTERED` pada Modul D-1 (**HTTP 422**).
 4. **Guard Penetapan PIC (`PATCH /tasks/{id}/assign`):** Tugas `DRAFT` belum boleh di-assign sebelum dirilis via Dual-Approval (**HTTP 422**); tugas `DONE` tidak boleh di-assign ulang (**HTTP 422**); Developer hanya boleh *self-assign* (**HTTP 403** jika meng-assign orang lain); Tester dilarang meng-assign (**HTTP 403**).
 5. **Serialisasi Eloquent & Kontrak Field OpenAPI:** Relasi review log diserialisasi sebagai `review_logs` dengan field `review_type` (bukan `stage`), `result`, `reviewer_id`, `reviewer_name`, `notes`, `created_at` (bukan `reviewed_at`); approval memakai `role`, `status`, `actioned_at`; jam kerja menggunakan `actual_man_hours` dan `estimated_man_hours`.
-6. **Project Switcher & Enriched Project Details (PR #9):** Penambahan endpoint `GET /projects` dan pemutakhiran `GET /projects/{projectId}` yang menggabungkan proyek kanonis D-1 (`202601`, `202602`) dan canonical internal E-4 (`PROJ-ERP-01`) lengkap dengan query filter `status`, `q`, pagination `meta`, serta metrik `moduleCount` dan `taskCount`.
+6. **Project Switcher & Enriched Project Details (PR #9):** Penambahan endpoint `GET /projects` dan pemutakhiran `GET /projects/{projectId}` yang menggabungkan proyek kanonis D-1 (`202601`, `202602`) dan canonical internal E-4 (`01924b1e-7f32-7a81-9b12-45e8a1234567`) lengkap dengan query filter `status`, `q`, pagination `meta`, serta metrik `moduleCount` dan `taskCount`.
 7. **Execution Readiness Gate (Modul E-3):** Endpoint `GET /projects/{projectId}/execution-readiness` memverifikasi status kelengkapan kick-off meeting dan MoM untuk memenuhi kepatuhan prioritas P6.
 
 ### 1.3 Target Metrik Keberhasilan Frontend (Measurable KPI)
@@ -126,7 +126,7 @@ flowchart TD
 ```mermaid
 flowchart TD
     PS["Topbar Project Switcher ('Core Banking - Sprint 1 ⌄')"] -->|"Klik Dropdown"| API_P["GET /api/v1/projects?status=REGISTERED"]
-    API_P --> LIST["Daftar Proyek Kanonis (PROJ-ERP-01, 202601 Modernisasi Gedung, dsb)"]
+    API_P --> LIST["Daftar Proyek Kanonis (01924b1e-7f32-7a81-9b12-45e8a1234567, 202601 Modernisasi Gedung, dsb)"]
     LIST -->|"User Memilih Proyek Baru"| SET_CTX["ProjectContext (Simpan activeProjectId)"]
     SET_CTX --> CHECK_GUARD["GET /api/v1/projects/{projectId}/guard"]
     CHECK_GUARD -->|"Status: REGISTERED (allowed = true)"| VALID_PROJ["Mode Eksekusi Penuh (Full Agile Access)"]
@@ -166,7 +166,7 @@ flowchart TD
    - Menonaktifkan tombol TL sign-off jika PM belum melakukan verifikasi, dan hanya menampilkan tombol aksi sesuai role yang sedang login.
 6. **Integrasi Modul D-1 Project Switcher & E-3 Execution Readiness (PR #9):**
    - Menghubungkan dropdown proyek pada `Topbar.tsx` ke endpoint `GET /projects` dan `GET /projects/{projectId}`.
-   - Mengelola active `projectId` (default: `PROJ-ERP-01`) agar modul, hierarki tugas, dan deliverable progress berganti secara dinamis saat proyek dialihkan.
+   - Mengelola active `projectId` (default: `01924b1e-7f32-7a81-9b12-45e8a1234567`) agar modul, hierarki tugas, dan deliverable progress berganti secara dinamis saat proyek dialihkan.
    - Menampilkan badge kesiapan eksekusi agile dari Modul E-3 (`GET /projects/{projectId}/execution-readiness`).
 
 ### Non-Goals (Di Luar Ruang Lingkup)
@@ -407,7 +407,7 @@ export type ExecutionReadiness = z.infer<typeof ExecutionReadinessSchema>;
 | **Non-TL/PM mencoba membuat Task baru** | `403 Forbidden` | *"Akses ditolak. Hanya peran Technical Lead dan Project Manager yang berwenang membuat tugas baru."* | Tombol "Tambah Tugas" disembunyikan bagi Developer dan Tester. |
 | **Proyek berstatus `UNDER_REVIEW` dipilih di Switcher** | `422 Unprocessable Content` (pada guard check) | *"Proyek sedang dalam tahap review intake D-1 dan belum disahkan (REGISTERED)."* | UI menampilkan badge status kuning `UNDER_REVIEW`, mengunci tombol "Tambah Modul" dan "Tambah Tugas", serta mengaktifkan mode *read-only* dengan banner informasi. |
 | **Kesiapan Eksekusi E-3 belum lengkap (`readyForExecution: false`)** | `200 OK` (dengan flag `readyForExecution: false`) | *"Kickoff meeting atau Minutes of Meeting (MoM) belum disahkan."* | Dashboard dan Header menampilkan status peringatan *"Execution Readiness Pending MoM"* untuk mematuhi regulasi prioritas P6. |
-| **Timeout atau kegagalan jaringan Modul D-1** | `500 / Network Error` | Gagal memuat daftar proyek eksternal | Frontend melakukan fallback aman (*graceful fallback*) ke proyek kanonis lokal `PROJ-ERP-01` tanpa menyebabkan antarmuka crash. |
+| **Timeout atau kegagalan jaringan Modul D-1** | `500 / Network Error` | Gagal memuat daftar proyek eksternal | Frontend melakukan fallback aman (*graceful fallback*) ke proyek kanonis lokal `01924b1e-7f32-7a81-9b12-45e8a1234567` tanpa menyebabkan antarmuka crash. |
 
 ---
 

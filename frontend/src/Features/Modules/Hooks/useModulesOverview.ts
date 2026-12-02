@@ -6,8 +6,18 @@ import { useAuth } from "@/Hooks/useAuth";
 
 export function useModulesOverview() {
   const { role } = useAuth();
-  const { data: modules = [], isLoading: isModulesLoading, refetch } = useGetModuleList();
-  const { data: tasks = [], isLoading: isTasksLoading } = useGetTaskList();
+  const {
+    data: modules = [],
+    isLoading: isModulesLoading,
+    error: modulesError,
+    refetch: refetchModules,
+  } = useGetModuleList();
+  const {
+    data: tasks = [],
+    isLoading: isTasksLoading,
+    error: tasksError,
+    refetch: refetchTasks,
+  } = useGetTaskList();
 
   const [isModuleModalOpen, setIsModuleModalOpen] = useState(false);
   const [isFeatureModalOpen, setIsFeatureModalOpen] = useState(false);
@@ -15,13 +25,18 @@ export function useModulesOverview() {
 
   const canManage = role === "TECHNICAL_LEAD" || role === "PROJECT_MANAGER";
   const isLoading = isModulesLoading || isTasksLoading;
+  const error = modulesError || tasksError;
+
+  const refetch = async () => {
+    await Promise.all([refetchModules(), refetchTasks()]);
+  };
 
   // Calculate project summary metrics
   const projectMetrics = useMemo(() => {
     const totalModules = modules.length;
     const totalFeatures = modules.reduce((acc, m) => acc + (m.features?.length || 0), 0);
     const totalTasks = tasks.length;
-    const totalManHours = tasks.reduce((acc, t) => acc + (Number(t.estimated_man_hours) || 0), 0);
+    const totalManHours = tasks.reduce((acc, t) => acc + (Number(t.estimatedManHours) || 0), 0);
 
     return {
       totalModules,
@@ -47,6 +62,7 @@ export function useModulesOverview() {
     projectMetrics,
     canManage,
     isLoading,
+    error,
     refetch,
     // Modals state
     isModuleModalOpen,

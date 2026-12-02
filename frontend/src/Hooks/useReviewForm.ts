@@ -1,10 +1,14 @@
 // src/Hooks/useReviewForm.ts
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useAuth } from "@/Hooks/useAuth";
 import useSubmitReview from "@/Hooks/useSubmitReview";
-import { canRoleSubmitReview } from "@/Utils/taskUtils";
+import {
+  canRoleSubmitReview,
+  getExpectedReviewStages,
+  getReviewStageStatus,
+} from "@/Utils/taskUtils";
 import {
   SubmitReviewSchema,
   type SubmitReviewInput,
@@ -20,8 +24,16 @@ export function useReviewForm(
 ) {
   const { role, user } = useAuth();
 
+  const expectedStages = useMemo(
+    () => getExpectedReviewStages(task?.taskType ?? "DEVELOPMENT"),
+    [task?.taskType],
+  );
+  const stageProgress = useMemo(() => getReviewStageStatus(task), [task]);
+
   const defaultReviewType: ReviewType =
-    initialReviewType ?? (task?.status === "TESTING" ? "TESTING" : "CODE_REVIEW");
+    initialReviewType && expectedStages.includes(initialReviewType)
+      ? initialReviewType
+      : stageProgress.activeStage;
   const defaultResult: ReviewResult = initialResult ?? "PASSED";
 
   const form = useForm<SubmitReviewInput, unknown, SubmitReviewOutput>({
@@ -35,9 +47,13 @@ export function useReviewForm(
 
   useEffect(() => {
     if (task) {
+      const nextStage = getReviewStageStatus(task).activeStage;
+      const stages = getExpectedReviewStages(task.taskType);
       form.reset({
         review_type:
-          initialReviewType ?? (task.status === "TESTING" ? "TESTING" : "CODE_REVIEW"),
+          initialReviewType && stages.includes(initialReviewType)
+            ? initialReviewType
+            : nextStage,
         result: initialResult ?? "PASSED",
         notes: "",
       });
@@ -55,24 +71,24 @@ export function useReviewForm(
 
   const reviewType = form.watch("review_type");
   const result = form.watch("result");
-  const canSubmitCurrentReview = canRoleSubmitReview(role, reviewType);
+  const canSubmitCurrentReview = canRoleSubmitReview(role, reviewType, task, user?.id);
 
   const setReviewType = (val: ReviewType) => form.setValue("review_type", val);
   const setResult = (val: ReviewResult) => form.setValue("result", val);
 
   const handleSubmit = form.handleSubmit(async (values) => {
     if (!task) return;
-    if (!canRoleSubmitReview(role, values.review_type)) return;
+    if (!canRoleSubmitReview(role, values.review_type, task, user?.id)) return;
     const trimmedNotes = (values.notes || "").trim();
 
     await submitReview({
       review_type: values.review_type,
       result: values.result,
       notes:
-        trimmedNotes ||
-        (values.result === "PASSED"
-          ? `Pemeriksaan ${values.review_type} disetujui tanpa temuan blocking oleh ${user?.name || role}.`
-          : `Bug / temuan arsitektur dicatat oleh ${user?.name || role}. Alur Rework dipicu.`),
+        values.result === "REJECTED"
+          ? trimmedNotes
+          : trimmedNotes ||
+            `Pemeriksaan ${values.review_type} disetujui oleh ${user?.name || role}.`,
     });
   });
 
@@ -80,6 +96,8 @@ export function useReviewForm(
     form,
     register: form.register,
     errors: form.formState.errors,
+    expectedStages,
+    stageProgress,
     reviewType,
     setReviewType,
     result,
@@ -91,4 +109,3 @@ export function useReviewForm(
 }
 
 export default useReviewForm;
-

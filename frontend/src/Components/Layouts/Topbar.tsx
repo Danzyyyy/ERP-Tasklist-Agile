@@ -146,7 +146,7 @@ export const Topbar = memo<TopbarProps>(({ onOpenTaskModal }) => {
 
               <div className="space-y-2">
                 {recentTasks.slice(0, 4).map((t) => {
-                  const assignee = t.assignee_name || "Belum Ditugaskan";
+                  const assignee = t.assigneeName || "Belum Ditugaskan";
                   const initial = assignee.slice(0, 2).toUpperCase();
 
                   return (
@@ -166,7 +166,7 @@ export const Topbar = memo<TopbarProps>(({ onOpenTaskModal }) => {
                       <div className="flex-1 min-w-0">
                         <p className="font-semibold text-foreground text-xs leading-tight truncate">{t.title}</p>
                         <p className="text-[10px] text-muted-foreground mt-0.5 font-mono">
-                          {t.task_code} · {t.status} · {assignee}
+                          {t.taskCode} · {t.status} · {assignee}
                         </p>
                       </div>
                     </div>

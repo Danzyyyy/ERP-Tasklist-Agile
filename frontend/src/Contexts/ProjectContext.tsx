@@ -3,9 +3,11 @@ import React, { createContext, useContext, useCallback, useMemo, useState } from
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import ProjectService from "@/Services/ProjectService";
 import { PROJECT_QUERY_KEYS } from "@/Constants/ProjectConstant";
+import { DEFAULT_PROJECT_ID } from "@/Constants/CommonConstant";
 import { TASK_QUERY_KEYS } from "@/Constants/TaskConstant";
 import { MODULE_QUERY_KEYS } from "@/Constants/ModuleConstant";
 import { PROGRESS_QUERY_KEYS } from "@/Constants/ProgressConstant";
+import { useAuth } from "@/Hooks/useAuth";
 import type { ProjectItem, ProjectGuardResponse } from "@/Types/task";
 
 export interface ProjectContextType {
@@ -13,19 +15,22 @@ export interface ProjectContextType {
   activeProject: ProjectItem | null;
   projects: ProjectItem[];
   isLoadingProjects: boolean;
+  projectsError: unknown;
   guard: ProjectGuardResponse | null;
+  guardError: unknown;
   isAllowed: boolean;
   setActiveProjectId: (id: string) => void;
   refetchProjects: () => Promise<void>;
+  refetchGuard: () => Promise<void>;
 }
 
 export const ProjectContext = createContext<ProjectContextType | undefined>(undefined);
 
 const STORAGE_KEY = "erp_active_project_id";
-const DEFAULT_PROJECT_ID = "PROJ-ERP-01";
 
 export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const queryClient = useQueryClient();
+  const { isAuthenticated } = useAuth();
 
   const [activeProjectId, setActiveProjectIdState] = useState<string>(() => {
     return localStorage.getItem(STORAGE_KEY) || DEFAULT_PROJECT_ID;
@@ -35,6 +40,7 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const {
     data: projectsData,
     isLoading: isLoadingProjects,
+    error: projectsError,
     refetch: refetchProjectsQuery,
   } = useQuery({
     queryKey: PROJECT_QUERY_KEYS.list({ status: "ALL" }),
@@ -42,6 +48,7 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const res = await ProjectService.getAll({ status: "ALL" });
       return res.data || [];
     },
+    enabled: isAuthenticated,
     staleTime: 5 * 60 * 1000,
   });
 
@@ -52,24 +59,15 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return projects.find((p) => p.projectId === activeProjectId) || null;
   }, [projects, activeProjectId]);
 
-  // Fetch guard for active project
-  const { data: guardData } = useQuery({
+  // Fetch guard for active project (let errors propagate cleanly instead of fabricating allowed: true)
+  const {
+    data: guardData,
+    error: guardError,
+    refetch: refetchGuardQuery,
+  } = useQuery({
     queryKey: PROJECT_QUERY_KEYS.guard(activeProjectId),
-    queryFn: async () => {
-      try {
-        const res = await ProjectService.getGuard(activeProjectId);
-        return res;
-      } catch {
-        return {
-          status: "error",
-          projectId: activeProjectId,
-          allowed: true, // fallback to allow UI navigation
-          projectStatus: "REGISTERED",
-          message: "Fallback guard active",
-        } as ProjectGuardResponse;
-      }
-    },
-    enabled: Boolean(activeProjectId),
+    queryFn: async () => ProjectService.getGuard(activeProjectId),
+    enabled: isAuthenticated && Boolean(activeProjectId),
   });
 
   const guard = guardData || null;
@@ -92,26 +90,36 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
     await refetchProjectsQuery();
   }, [refetchProjectsQuery]);
 
+  const refetchGuard = useCallback(async () => {
+    await refetchGuardQuery();
+  }, [refetchGuardQuery]);
+
   const value = useMemo<ProjectContextType>(
     () => ({
       activeProjectId,
       activeProject,
       projects,
       isLoadingProjects,
+      projectsError,
       guard,
+      guardError,
       isAllowed,
       setActiveProjectId,
       refetchProjects,
+      refetchGuard,
     }),
     [
       activeProjectId,
       activeProject,
       projects,
       isLoadingProjects,
+      projectsError,
       guard,
+      guardError,
       isAllowed,
       setActiveProjectId,
       refetchProjects,
+      refetchGuard,
     ],
   );
 

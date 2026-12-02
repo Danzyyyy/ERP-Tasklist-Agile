@@ -1,5 +1,5 @@
 // src/Features/Tasks/Pages/TasklistPage.tsx
-import React from "react";
+import React, { useState } from "react";
 import useTasklist from "../Hooks/useTasklist";
 import TaskRatioBanner from "../Components/TaskRatioBanner";
 import TasklistFilterBar from "../Components/TasklistFilterBar";
@@ -9,10 +9,15 @@ import TaskDetailModal from "@/Components/Modals/TaskDetailModal";
 import CreateModuleModal from "@/Components/Modals/CreateModuleModal";
 import CreateFeatureModal from "@/Components/Modals/CreateFeatureModal";
 import ApprovalModal from "@/Components/Modals/ApprovalModal";
+import WeeklyCycleClosureModal from "@/Components/Modals/WeeklyCycleClosureModal";
 import { Button } from "@/Components/Elements/Button";
 import { Card } from "@/Components/Elements/Card";
+import { ApiErrorBanner } from "@/Components/Shared/ApiErrorBanner";
+import { useAuth } from "@/Hooks/useAuth";
+import { useProject } from "@/Contexts/ProjectContext";
+import useGetTaskList from "@/Hooks/useGetTaskList";
 import { useDocumentTitle } from "@/Hooks/useDocumentTitle";
-import { Plus } from "lucide-react";
+import { CalendarRange, Plus } from "lucide-react";
 
 export const TasklistPage: React.FC = () => {
   useDocumentTitle(
@@ -20,11 +25,17 @@ export const TasklistPage: React.FC = () => {
     "Implementasi Core Banking · PT. Anaheim Nimbus Universal",
   );
 
+  const { user } = useAuth();
+  const { activeProjectId } = useProject();
+  const { data: projectTasks = [] } = useGetTaskList();
+  const [isRolloverModalOpen, setIsRolloverModalOpen] = useState(false);
+
   const {
     hierarchy,
     treeItems,
     deliverableStats,
     isLoading,
+    error,
     refetch,
     seed,
     seeding,
@@ -63,23 +74,37 @@ export const TasklistPage: React.FC = () => {
             Kelola struktur modul, fitur opsional, dan persetujuan rilis tugas sebelum masuk ke papan eksekusi.
           </p>
         </div>
-        <Button
-          type="button"
-          onClick={() => handleOpenTaskModal()}
-          className="shrink-0"
-        >
-          <Plus className="size-3.5" />
-          <span>Buat Tugas Baru</span>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {user?.role === "PROJECT_MANAGER" && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsRolloverModalOpen(true)}
+            >
+              <CalendarRange className="size-3.5" />
+              <span>Penutupan Siklus</span>
+            </Button>
+          )}
+          <Button
+            type="button"
+            onClick={() => handleOpenTaskModal()}
+          >
+            <Plus className="size-3.5" />
+            <span>Buat Tugas Baru</span>
+          </Button>
+        </div>
       </Card>
 
       {/* Sprint Deliverable Ratio Banner (FigCraft 1:1) */}
+      {error && <ApiErrorBanner error={error} onRetry={() => void refetch()} />}
+
       <TaskRatioBanner
         doneHours={deliverableStats.doneHours}
         totalEstimatedHours={deliverableStats.totalEstimatedHours}
         progressPercentage={deliverableStats.progressPercentage}
         completedTasks={deliverableStats.doneTasksCount}
         totalTasks={deliverableStats.totalTasksCount}
+        cancelledTasks={deliverableStats.cancelledTasksCount}
         onRefresh={() => refetch()}
       />
 
@@ -128,6 +153,12 @@ export const TasklistPage: React.FC = () => {
         task={approvalTask}
         isOpen={Boolean(approvalTask)}
         onClose={() => setApprovalTask(null)}
+      />
+      <WeeklyCycleClosureModal
+        isOpen={isRolloverModalOpen}
+        onClose={() => setIsRolloverModalOpen(false)}
+        projectId={activeProjectId}
+        tasks={projectTasks}
       />
     </div>
   );

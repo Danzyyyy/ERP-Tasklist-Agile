@@ -46,10 +46,10 @@ export const AtRiskTasksCard = memo<AtRiskTasksCardProps>(
 
         <div className="divide-y divide-border/60">
           {tasks.map((t) => {
-            const pic = t.assignee_name || "Belum Ditugaskan";
+            const pic = t.assigneeName || "Belum Ditugaskan";
             const initials = getInitials(pic);
             const avatarTone = getAvatarTone(initials);
-            const deadlineDate = t.target_deadline ? t.target_deadline.split("T")[0] : "-";
+            const deadlineDate = t.targetDeadline ? t.targetDeadline.split("T")[0] : "-";
 
             return (
               <div
@@ -66,8 +66,8 @@ export const AtRiskTasksCard = memo<AtRiskTasksCardProps>(
                   <div className="min-w-0">
                     <p className="font-semibold text-foreground truncate">{t.title}</p>
                     <p className="text-[11px] text-muted-foreground truncate">
-                      {t.task_code} · {t.module?.name || "Modul Utama"} ·{" "}
-                      {Number(t.estimated_man_hours) || 8} Jam
+                      {t.taskCode} · {t.module?.name || t.moduleName || "Modul Utama"} ·{" "}
+                      {Number(t.estimatedManHours) || 8} Jam
                     </p>
                   </div>
                 </div>

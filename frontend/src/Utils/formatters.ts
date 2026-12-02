@@ -28,6 +28,7 @@ export function formatManHours(hours?: number | null): string {
 }
 
 export function formatPercent(value?: number | null): string {
-  if (value === undefined || value === null || Number.isNaN(value)) return "0.0%";
-  return `${Number(value).toFixed(1)}%`;
+  if (value === undefined || value === null || Number.isNaN(value)) return "0%";
+  const rounded = Number(Number(value).toFixed(2));
+  return `${rounded}%`;
 }

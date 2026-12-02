@@ -8,11 +8,13 @@ import CreateModuleModal from "@/Components/Modals/CreateModuleModal";
 import CreateFeatureModal from "@/Components/Modals/CreateFeatureModal";
 import { useDocumentTitle } from "@/Hooks/useDocumentTitle";
 import { ROUTE_PATHS } from "@/Constants/RouteConstant";
+import { DEFAULT_PROJECT_ID } from "@/Constants/CommonConstant";
 import { Button } from "@/Components/Elements/Button";
 import { Badge } from "@/Components/Elements/Badge";
 import { Card } from "@/Components/Elements/Card";
 import { Input } from "@/Components/Elements/Input";
 import { Tabs, TabsList, TabsTrigger } from "@/Components/Elements/Tabs";
+import { ApiErrorBanner } from "@/Components/Shared/ApiErrorBanner";
 import { cn } from "@/Utils/cn";
 import { toast } from "sonner";
 import {
@@ -36,9 +38,21 @@ export const ProjectsPage: React.FC = () => {
   useDocumentTitle("Daftar Proyek", "Portofolio Proyek & Manajemen Deliverable Anaheim ERP");
 
   const navigate = useNavigate();
-  const { projects, activeProjectId, activeProject, isLoadingProjects, setActiveProjectId } = useProject();
+  const {
+    projects,
+    activeProjectId,
+    activeProject,
+    isLoadingProjects,
+    projectsError,
+    guardError,
+    setActiveProjectId,
+    refetchProjects,
+    refetchGuard,
+  } = useProject();
 
   const {
+    error: modulesOverviewError,
+    refetch: refetchModulesOverview,
     isModuleModalOpen,
     setIsModuleModalOpen,
     isFeatureModalOpen,
@@ -47,7 +61,8 @@ export const ProjectsPage: React.FC = () => {
     handleCloseFeatureModal,
   } = useModulesOverview();
 
-  const { data: rawModules = [], isLoading: isLoadingModules } = useGetModuleList();
+  const { data: rawModules = [], isLoading: isLoadingModules, error: modulesListError, refetch: refetchModules } = useGetModuleList();
+  const pageError = projectsError || guardError || modulesOverviewError || modulesListError;
 
   const [activeTab, setActiveTab] = useState<"PROJECTS" | "MODULES">("PROJECTS");
   const [searchQuery, setSearchQuery] = useState("");
@@ -71,11 +86,10 @@ export const ProjectsPage: React.FC = () => {
   // Modules belonging to the active project
   const projectModules = useMemo(() => {
     return rawModules.filter((m) => {
-      // If module has project_id, match it; otherwise if it's default ERP project, associate it
-      if (m.project_id) {
-        return m.project_id === activeProjectId;
+      if (m.projectId) {
+        return m.projectId === activeProjectId;
       }
-      return activeProjectId === "PROJ-ERP-01";
+      return activeProjectId === DEFAULT_PROJECT_ID;
     });
   }, [rawModules, activeProjectId]);
 
@@ -111,6 +125,18 @@ export const ProjectsPage: React.FC = () => {
           </Button>
         )}
       </Card>
+
+      {Boolean(pageError) && (
+        <ApiErrorBanner
+          error={pageError}
+          onRetry={() => {
+            void refetchProjects();
+            void refetchGuard();
+            void refetchModules();
+            void refetchModulesOverview();
+          }}
+        />
+      )}
 
       {/* Tabs */}
       <Tabs
