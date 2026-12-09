@@ -1,4 +1,17 @@
-name: Deploy to Server
+# Deploy native ke Linode erp-anaheim (139.162.2.75) — menggantikan workflow Docker lama.
+# Secrets GitHub (Settings > Secrets and variables > Actions):
+#   SERVER_HOST    = 139.162.2.75
+#   SERVER_USER    = root
+#   SERVER_SSH_KEY = private key deploy khusus (public key-nya ada di /root/.ssh/authorized_keys)
+#   SERVER_PORT    = 2222 (server listen 22 + 2222; pakai 2222 karena 22 akan ditutup)
+#
+# Catatan:
+# - VITE_API_BASE_URL di-bake saat build; kalau hostname berubah, ubah nilai di bawah
+#   lalu push lagi.
+# - `git pull` di server pakai HTTPS (repo publik, tanpa login).
+# - Service backend: erp-e4-backend (systemd, artisan serve 127.0.0.1:8000).
+# - TIDAK ada seed di workflow ini; migrate --force saja, sama seperti deploy awal.
+name: Deploy to Linode
 
 on:
   push:
@@ -11,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Deploy to VPS via SSH
+      - name: Deploy to Linode via SSH
         uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.SERVER_HOST }}
@@ -20,18 +33,36 @@ jobs:
           port: ${{ secrets.SERVER_PORT }}
           script: |
             set -e
-            cd /opt/ERP-Tasklist-Agile
+            cd /opt/erp-e4
 
             echo "=== Pulling latest changes from main ==="
             git pull origin main
 
-            echo "=== Building and starting Docker containers ==="
-            docker compose up -d --build
+            echo "=== Backend: install dependencies ==="
+            cd backend
+            composer install --no-dev --optimize-autoloader
 
-            echo "=== Running database migrations ==="
-            docker compose exec -T backend php artisan migrate --force
+            echo "=== Backend: migrate ==="
+            php artisan migrate --force
+            php artisan optimize:clear
+            cd ..
 
-            echo "=== Optimizing Laravel caches ==="
-            docker compose exec -T backend php artisan optimize:clear
+            echo "=== Frontend: build ==="
+            cd frontend
+            export VITE_API_BASE_URL=https://139-162-2-75.sslip.io/api/v1
+            npm ci
+            npm run build
+            cd ..
+
+            echo "=== Restart backend service + reload Nginx ==="
+            systemctl restart erp-e4-backend
+            systemctl reload nginx
+            sleep 3
+
+            echo "=== Verify ==="
+            BACKEND_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/api/v1/tasks)
+            echo "GET /api/v1/tasks tanpa token: $BACKEND_CODE (harus 401)"
+            FRONTEND_CODE=$(curl -s -o /dev/null -w "%{http_code}" https://139-162-2-75.sslip.io/)
+            echo "GET / frontend: $FRONTEND_CODE (harus 200)"
 
             echo "=== Deployment finished successfully ==="
