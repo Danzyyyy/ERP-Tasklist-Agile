@@ -181,8 +181,19 @@ class TaskAgileExecutionTest extends TestCase
         $tlFailResponse = $this->withJwt('TL')->patchJson("/api/v1/tasks/{$task->id}/tl-signoff");
         $tlFailResponse->assertStatus(422);
 
-        // Step 1: PM verifies checklist
-        $pmResponse = $this->withJwt('PM')->patchJson("/api/v1/tasks/{$task->id}/pm-verify");
+        // Step 1: PM verify without checklist must fail 422 PM_VERIFICATION_REQUIRED (TC-03)
+        $this->withJwt('PM')->patchJson("/api/v1/tasks/{$task->id}/pm-verify")
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'PM_VERIFICATION_REQUIRED');
+
+        // Step 1b: PM verifies all 3 checklist sub-items
+        $pmResponse = $this->withJwt('PM')->patchJson("/api/v1/tasks/{$task->id}/pm-verify", [
+            'checklist' => [
+                'DELIVERABLE_MATCHES_SCOPE' => true,
+                'REVIEW_AND_TEST_PASSED' => true,
+                'DOCUMENTATION_AND_HANDOVER_READY' => true,
+            ],
+        ]);
         $pmResponse->assertStatus(200);
         $this->assertTrue($task->fresh()->is_pm_verified);
 

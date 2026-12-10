@@ -8,6 +8,7 @@ use App\Enums\TaskStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ReviewLogRequest;
 use App\Models\Task;
+use App\Models\TaskPmChecklist;
 use App\Services\TaskStateMachineService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -101,11 +102,42 @@ class ReviewController extends Controller
             ], 422);
         }
 
+        // TC-03 / DEC-06: checklist MUST be present and all 3 PM checklist sub-items MUST be checked (AND logic)
+        $checklist = $request->input('checklist');
+        if (!is_array($checklist) || empty($checklist)) {
+            return response()->json([
+                'status' => 'error',
+                'code' => 'PM_VERIFICATION_REQUIRED',
+                'message' => 'Checklist verifikasi PM (3 sub-item) wajib diisi dan dicentang sebelum verifikasi dapat dilakukan.',
+                'errors' => [
+                    'checklist' => ['Checklist verifikasi PM wajib disertakan dan berisi 3 sub-item yang seluruhnya dicentang.'],
+                ],
+            ], 422);
+        }
+
+        foreach (array_keys(TaskPmChecklist::DEFAULT_ITEMS) as $key) {
+            $checked = $checklist[$key] ?? null;
+            if ($checked === null && array_is_list($checklist)) {
+                $found = collect($checklist)->firstWhere('item_key', $key);
+                $checked = $found['is_checked'] ?? null;
+            }
+            if ($checked !== true) {
+                return response()->json([
+                    'status' => 'error',
+                    'code' => 'PM_VERIFICATION_REQUIRED',
+                    'message' => "Semua 3 sub-item ceklis PM wajib dicentang (item {$key} belum terpenuhi).",
+                    'errors' => [
+                        'checklist' => ["Semua 3 sub-item ceklis PM wajib dicentang (item {$key} belum terpenuhi)."],
+                    ],
+                ], 422);
+            }
+        }
+
         $updatedTask = $this->stateMachine->verifyPm(
             $task,
             $authUser['id'] ?? 'pm-id',
             $authUser['name'] ?? 'Project Manager',
-            $request->input('checklist')
+            $checklist
         );
 
         return response()->json([

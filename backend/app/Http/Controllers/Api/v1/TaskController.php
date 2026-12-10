@@ -14,6 +14,7 @@ use App\Services\F2EmployeeServiceClient;
 use App\Services\TaskStateMachineService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class TaskController extends Controller
 {
@@ -153,10 +154,14 @@ class TaskController extends Controller
         $data['task_type'] = $data['task_type'] ?? TaskType::DEVELOPMENT->value;
         $data['created_by'] = $authUser['id'] ?? null;
 
-        $task = Task::create($data);
+        $task = DB::transaction(function () use ($data) {
+            $created = Task::create($data);
 
-        // Initiate Dual-Approval gatekeeping and 3 PM checklist items
-        $this->stateMachine->initiateApprovals($task);
+            // Initiate Dual-Approval gatekeeping and 3 PM checklist items atomically
+            $this->stateMachine->initiateApprovals($created);
+
+            return $created;
+        });
 
         return response()->json([
             'status' => 'success',
@@ -245,7 +250,9 @@ class TaskController extends Controller
             $targetStatus,
             $request->input('assignee_id'),
             $request->input('assignee_name'),
-            $request->boolean('confirm_warnings', false)
+            $request->boolean('confirm_warnings', false),
+            $authUser['id'] ?? null,
+            $authUser['name'] ?? null
         );
 
         return response()->json([
