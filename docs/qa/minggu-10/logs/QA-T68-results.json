@@ -1,0 +1,58 @@
+[
+  {
+    "id": "RET-TC03-01",
+    "title": "TC-03 Negatif: pm-verify dengan body kosong {}",
+    "expected": "HTTP 422 code=PM_VERIFICATION_REQUIRED; is_pm_verified tetap false",
+    "actual": "HTTP 200; is_pm_verified berubah menjadi True dengan 3/3 item otomatis tercentang",
+    "status": "GAGAL",
+    "note": "Bug CARRY-TC03 masih terbuka pada main eab1a9f (ReviewController::pmVerify & TaskStateMachineService::verifyPm melewati validasi bila checklist null)."
+  },
+  {
+    "id": "RET-TC03-02",
+    "title": "TC-03 Batas: pm-verify dengan checklist kurang 1 item (2/3)",
+    "expected": "HTTP 422; is_pm_verified tetap false",
+    "actual": "HTTP 422 (Semua 3 sub-item ceklis PM wajib dicentang (item REVIEW_AND_TEST_PASSED belum terpenuhi).); is_pm_verified=False",
+    "status": "LULUS",
+    "note": "Validasi parsial bekerja bila objek checklist dikirim, tetapi tidak memakai code PM_VERIFICATION_REQUIRED."
+  },
+  {
+    "id": "RET-TC03-03",
+    "title": "TC-03 Positif: pm-verify dengan checklist lengkap 3/3",
+    "expected": "HTTP 200; is_pm_verified berubah true",
+    "actual": "HTTP 200; is_pm_verified=True",
+    "status": "LULUS",
+    "note": "Jalur positif lulus."
+  },
+  {
+    "id": "RET-AU01-01",
+    "title": "AU-01: Change log tercatat setelah transisi IN_REVIEW -> DONE via tl-signoff",
+    "expected": "tl-signoff HTTP 200 (DONE) dan GET /change-logs >= 1 entri (aktor, status lama->baru, timestamp)",
+    "actual": "tl-signoff HTTP 200 (status=DONE), namun GET /change-logs HTTP 200 mengembalikan 0 entri ([])",
+    "status": "GAGAL",
+    "note": "Bug CARRY-AU01 masih terbuka pada main eab1a9f (signOffTl/verifyPm/transitionStatus tidak menulis ke tabel task_change_logs)."
+  },
+  {
+    "id": "RET-AU01-02",
+    "title": "AU-01: Kelengkapan change log pada 3 task DONE hasil seed",
+    "expected": "Task DONE memiliki riwayat transisi di change-logs",
+    "actual": "3/3 task DONE (TSK-ANU-001, TSK-ANU-002, TSK-ANU-003) memiliki 0 entri change-log",
+    "status": "GAGAL",
+    "note": "Konsisten dengan temuan RET-01 Minggu 10 (3/3 task DONE tanpa change-log)."
+  },
+  {
+    "id": "RET-AU06-01",
+    "title": "AU-06: Submit review identik 2x pada siklus yang sama",
+    "expected": "Submit #1 HTTP 200; Submit #2 ditolak HTTP 409 DUPLICATE_REVIEW; total log tetap 1",
+    "actual": "Submit #1 HTTP 200 (id=01a26fdf-ab6b-7157-a453-309dbd1c3f9d); Submit #2 HTTP 200 (id=01a26fdf-ac2d-71ad-a2c9-4c086b96f28a, duplikat!); total review_logs=2",
+    "status": "GAGAL",
+    "note": "Bug CARRY-AU06 masih terbuka pada main eab1a9f (processReview selalu insert baris TaskReviewLog baru tanpa unique guard)."
+  },
+  {
+    "id": "RET-AU06-02",
+    "title": "AU-06 Siklus Rework: REJECTED -> IN_PROGRESS (rework) -> IN_REVIEW -> review baru",
+    "expected": "REJECTED kembali IN_PROGRESS + is_rework=true + reset is_pm_verified; review baru pasca rework diterima HTTP 200",
+    "actual": "REJECTED HTTP 200 (status=IN_PROGRESS, is_rework=True, is_pm_verified=False); balik IN_REVIEW HTTP 200; review pasca rework HTTP 200",
+    "status": "LULUS",
+    "note": "Alur rework berjalan, namun tidak ada kolom review_cycle untuk membedakan siklus review pada tabel task_review_logs."
+  }
+]

@@ -1,0 +1,75 @@
+========================================================================
+E4-T69 & E4-T70 — VERIFIKASI KANBAN & AUDIT TAMPILAN UI LIVE (VALDRIC)
+URL Frontend : http://127.0.0.1:5173
+Viewport uji : 1280x800 (utama) & 1440x900 (pembanding)
+========================================================================
+
+[1] Login UI sebagai pm.uji berhasil -> mendarat di http://127.0.0.1:5173/dashboard
+[2] Membuka Agile Board (Kanban): http://127.0.0.1:5173/dashboard/kanban
+    Screenshot tersimpan: qa_t69_kanban_1280x800.png
+
+[3] HASIL INSPEKSI DOM KANBAN (1280x800):
+    Counter board     : 11 tugas di board
+    Kolom Kanban      : [{"title":"1. Belum Dikerjakan","count":"4"},{"title":"2. Dikerjakan","count":"2"},{"title":"3. Ditinjau","count":"2"},{"title":"4. Selesai","count":"3"}]
+    Overflow 4 kolom  : {"clientWidth":976,"scrollWidth":1048,"overflowPx":72}
+    Opsi dropdown "Semua Modul" (5 opsi):
+      - value=ALL | label="Semua Modul"
+      - value=01a26fe1-2849-7080-a989-1d722760dc45 | label="BL-301-111111"
+      - value=01a26fe1-2876-7188-89d4-e8688b9bc08b | label="BL-301-222222"
+      - value=01a26fe1-28a4-72e0-86db-7539a24ca777 | label="BL-301-333333"
+      - value=01a26fe1-301c-71b5-8557-6d48ba18c008 | label="BL-301-444444"
+    Inspeksi 11 kartu di Kanban:
+      * TSK-ANU-011 | "Optimasi Query Agregasi Progres < 200ms p95"
+        modul: "Integrasi Modul Farmasi & Kasir · API Kontrak E-5, D-3, dan D-4" | truncated=true (330px > 198px) | tooltip=false | tampilKodeBL=false
+        footer: "29 Des · Belum ada PIC" (truncated=false) | status="→ Detail"
+      * TSK-ANU-008 | "Konfigurasi Lingkungan Demo 5 Service Terintegrasi"
+        modul: "Fase Desain & Persiapan Lingkungan · Weekly Rollover & Audit Trail MoM" | truncated=true (379px > 198px) | tooltip=false | tampilKodeBL=false
+        footer: "25 Des · Belum ada PIC" (truncated=false) | status="→ Detail"
+      * TSK-ANU-009 | "Penambahan Ceklis PM Dinamis Per Tugas"
+        modul: "Modul Registrasi & Rekam Medis Pasien · Dual-Approval & Definition of Done" | truncated=true (398px > 198px) | tooltip=false | tampilKodeBL=false
+        footer: "27 Des · Belum ada PIC" (truncated=true) | status="Menunggu Dual-Approval"
+      * TSK-ANU-010 | "Sinkronisasi Jadwal Rapat Evaluasi Mingguan"
+        modul: "Fase Desain & Persiapan Lingkungan · Weekly Rollover & Audit Trail MoM" | truncated=true (379px > 198px) | tooltip=false | tampilKodeBL=false
+        footer: "28 Des · Belum ada PIC" (truncated=false) | status="→ Detail"
+      * TSK-ANU-006 | "Interceptor Dependensi HARD_BLOCK & WARNING di Kanban"
+        modul: "Modul Registrasi & Rekam Medis Pasien · Hierarki & State Machine 4 Status" | truncated=true (391px > 198px) | tooltip=false | tampilKodeBL=false
+        footer: "23 Des · Rama" (truncated=false) | status="→ Detail"
+      * TSK-ANU-007 | "Integrasi Dropdown Assignee Modul SDM F-2"
+        modul: "Integrasi Modul Farmasi & Kasir · API Kontrak E-5, D-3, dan D-4" | truncated=true (330px > 198px) | tooltip=false | tampilKodeBL=false
+        footer: "24 Des · Fadhilah" (truncated=false) | status="→ Detail"
+      * TSK-ANU-004 | "Endpoint API-K04-01 & API-K04-02 Kontrak v1.5"
+        modul: "Integrasi Modul Farmasi & Kasir · API Kontrak E-5, D-3, dan D-4" | truncated=true (330px > 198px) | tooltip=false | tampilKodeBL=false
+        footer: "21 Des · Haekal" (truncated=true) | status="Menunggu Tinjauan"
+      * TSK-ANU-005 | "Penyusunan Dokumen SOP Serah Terima Sprint"
+        modul: "Fase Desain & Persiapan Lingkungan · Weekly Rollover & Audit Trail MoM" | truncated=true (379px > 198px) | tooltip=false | tampilKodeBL=false
+        footer: "22 Des · Nayara" (truncated=true) | status="Menunggu Tinjauan"
+      * TSK-ANU-001 | "Skema Database UUID v7 & Enum 4 Status"
+        modul: "Modul Registrasi & Rekam Medis Pasien · Hierarki & State Machine 4 Status" | truncated=true (391px > 198px) | tooltip=false | tampilKodeBL=false
+        footer: "18 Des · Haekal" (truncated=false) | status="✓ SELESAI"
+      * TSK-ANU-002 | "Gerbang Dual-Approval TL & PM dengan E-3 Readiness"
+        modul: "Modul Registrasi & Rekam Medis Pasien · Dual-Approval & Definition of Done" | truncated=true (398px > 198px) | tooltip=false | tampilKodeBL=false
+        footer: "19 Des · Rama" (truncated=false) | status="✓ SELESAI"
+      * TSK-ANU-003 | "Verifikasi JWT HS256 Lokal F-1 & Guard D-1 Fail-Closed"
+        modul: "Integrasi Modul Farmasi & Kasir · API Kontrak E-5, D-3, dan D-4" | truncated=true (330px > 198px) | tooltip=false | tampilKodeBL=false
+        footer: "20 Des · Muhammad" (truncated=false) | status="✓ SELESAI"
+    Ringkasan kartu: 11/11 baris modul terpotong (...), 11/11 tanpa tooltip title, 0/11 tampilkan kode BL-301-*, 3/11 footer tanggal/PIC terpotong.
+    Filter Kanban BL-301-111111 -> "4 tugas di board" (screenshot: qa_t69_kanban_filter_bl301_111111.png)
+    Filter Kanban BL-301-444444 -> "0 tugas di board" (screenshot: qa_t69_kanban_filter_bl301_444444.png)
+    Viewport 1440x900 overflow 4 kolom: {"clientWidth":1136,"scrollWidth":1136,"overflowPx":0} (screenshot: qa_t69_kanban_1440x900.png)
+    Modal Detail Tugas TSK-ANU-005 dibuka (screenshot: qa_t70_kanban_task_detail.png)
+
+[4] Halaman Proyek -> Tab Modul & Deliverable (screenshot: qa_t69_projects_modules_1280x800.png)
+    - BL-301-111111 | "Modul Registrasi & Rekam Medis Pasien" | 0 Tugas · 2 Fitur | desc="Seeded from E-3 Baseline #301 (SCOPE)" | clipped=false | tooltip=true
+    - BL-301-222222 | "Integrasi Modul Farmasi & Kasir" | 0 Tugas · 1 Fitur | desc="Seeded from E-3 Baseline #301 (SCOPE)" | clipped=false | tooltip=true
+    - BL-301-333333 | "Fase Desain & Persiapan Lingkungan" | 0 Tugas · 1 Fitur | desc="Seeded from E-3 Baseline #301 (TIMELINE)" | clipped=false | tooltip=true
+    - BL-301-444444 | "Fase Implementasi & Pengujian UAT" | 0 Tugas · 0 Fitur | desc="Seeded from E-3 Baseline #301 (TIMELINE)" | clipped=false | tooltip=true
+
+[5] Halaman Tasklist (hierarki Modul -> Fitur -> Tugas) tersimpan: qa_t70_tasklist_1280x800.png
+
+[6] Console errors browser: 4
+    - Failed to load resource: the server responded with a status of 503 (Service Unavailable)
+    - Failed to load resource: the server responded with a status of 503 (Service Unavailable)
+    - Failed to load resource: the server responded with a status of 503 (Service Unavailable)
+    - Failed to load resource: the server responded with a status of 503 (Service Unavailable)
+    HTTP >=400 selain /employees (F-2 503): 0
+========================================================================

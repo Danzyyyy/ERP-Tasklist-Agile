@@ -1,0 +1,55 @@
+========================================================================
+E4-T69 — VERIFIKASI SEED MODUL BASELINE E-3 -> E-4 (QA - VALDRIC)
+Waktu eksekusi : 2026-12-13 21:48:39 WIB
+Proyek kanonis : 01924b1e-7f32-7a81-9b12-45e8a1234567
+========================================================================
+
+[0] Login F-1 pm.uji -> HTTP 200 (token disamarkan)
+
+------------------------------------------------------------------------
+[A] UJI SEED LANGSUNG DARI E-3 dev @ 09b0c9f (baselineId UUID v7)
+------------------------------------------------------------------------
+  E-3 GET planning-references -> HTTP 200 | baselineId=01a26fdc-4501-72b0-a475-64b08c5fbc79 | version=1 | items=4
+  E-4 POST seed-from-baseline -> HTTP 201 | seededCount=4
+    - code='BL-01a26fdc-4501-72b0-a475-64b08c5fbc79-111111' (len=46) | name='Modul Registrasi & Rekam Medis Pasien' | item=01924b1e-7f32-7b01-8c01-111111111111
+    - code='BL-01a26fdc-4501-72b0-a475-64b08c5fbc79-222222' (len=46) | name='Integrasi Modul Farmasi & Kasir' | item=01924b1e-7f32-7b01-8c01-222222222222
+    - code='BL-01a26fdc-4501-72b0-a475-64b08c5fbc79-333333' (len=46) | name='Fase Desain & Persiapan Lingkungan' | item=01924b1e-7f32-7b01-8c01-333333333333
+    - code='BL-01a26fdc-4501-72b0-a475-64b08c5fbc79-444444' (len=46) | name='Fase Implementasi & Pengujian UAT' | item=01924b1e-7f32-7b01-8c01-444444444444
+  [TEMUAN INTEGRASI DRIFT]: E-3 dev @ 09b0c9f memakai UUID v7 untuk baselineId (bukan '301'),
+  sehingga format kode E-4 'BL-{baselineId}-{suffix}' menghasilkan kode 46 karakter yang terlalu panjang untuk badge/dropdown UI.
+
+------------------------------------------------------------------------
+[B] UJI SEED BASELINE 301 (SKENARIO MINGGU 10: BL-301-111111 s.d. BL-301-444444)
+------------------------------------------------------------------------
+  1. E-3 GET planning-references -> HTTP 200 | baselineId=301 | version=1 | items=4
+     [E-3] itemId=01924b1e-7f32-7b01-8c01-111111111111 | type=SCOPE | name=Modul Registrasi & Rekam Medis Pasien
+     [E-3] itemId=01924b1e-7f32-7b01-8c01-222222222222 | type=SCOPE | name=Integrasi Modul Farmasi & Kasir
+     [E-3] itemId=01924b1e-7f32-7b01-8c01-333333333333 | type=TIMELINE | name=Fase Desain & Persiapan Lingkungan
+     [E-3] itemId=01924b1e-7f32-7b01-8c01-444444444444 | type=TIMELINE | name=Fase Implementasi & Pengujian UAT
+  2. E-4 POST seed-from-baseline -> HTTP 201 | seededCount=4
+  3. E-4 GET /api/v1/modules -> HTTP 200 | jumlah modul=4
+
+  4. MATRIKS PENCOCOKAN E-3 baselineItems vs E-4 modules:
+     - BL-301-111111 | uuid=01a26fe1-2849-7080-a989-1d722760dc45 | baseline_id=301 | item_id=01924b1e-7f32-7b01-8c01-111111111111
+       E-4 name : Modul Registrasi & Rekam Medis Pasien
+       E-3 name : Modul Registrasi & Rekam Medis Pasien
+       Cocok?   : COCOK (100%) | features=2 | field 'tasks' di API=False
+     - BL-301-222222 | uuid=01a26fe1-2876-7188-89d4-e8688b9bc08b | baseline_id=301 | item_id=01924b1e-7f32-7b01-8c01-222222222222
+       E-4 name : Integrasi Modul Farmasi & Kasir
+       E-3 name : Integrasi Modul Farmasi & Kasir
+       Cocok?   : COCOK (100%) | features=1 | field 'tasks' di API=False
+     - BL-301-333333 | uuid=01a26fe1-28a4-72e0-86db-7539a24ca777 | baseline_id=301 | item_id=01924b1e-7f32-7b01-8c01-333333333333
+       E-4 name : Fase Desain & Persiapan Lingkungan
+       E-3 name : Fase Desain & Persiapan Lingkungan
+       Cocok?   : COCOK (100%) | features=1 | field 'tasks' di API=False
+     - BL-301-444444 | uuid=01a26fe1-301c-71b5-8557-6d48ba18c008 | baseline_id=301 | item_id=01924b1e-7f32-7b01-8c01-444444444444
+       E-4 name : Fase Implementasi & Pengujian UAT
+       E-3 name : Fase Implementasi & Pengujian UAT
+       Cocok?   : COCOK (100%) | features=0 | field 'tasks' di API=False
+
+  5. Verifikasi jumlah tugas tetap utuh pasca seed: GET /projects/01924b1e-7f32-7a81-9b12-45e8a1234567/tasks -> HTTP 200 | total=12 (tetap 12, tidak ada tugas terhapus)
+  6. Kode lengkap BL-301-111111 s.d. BL-301-444444: LULUS (['BL-301-111111', 'BL-301-222222', 'BL-301-333333', 'BL-301-444444'])
+  7. Seluruh nama, tipe, dan baseline_item_id cocok dengan E-3: LULUS
+  8. [TEMUAN API/UI]: GET /api/v1/modules tidak memuat relasi 'tasks' maupun 'tasks_count',
+     sehingga ProjectsPage.tsx (const taskCount = m.tasks?.length || 0) selalu menampilkan '0 Tugas' pada semua modul.
+========================================================================

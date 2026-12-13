@@ -1,0 +1,242 @@
+{
+  "kanbanAudit1280": {
+    "boardCountText": "11 tugas di board",
+    "moduleOptions": [
+      {
+        "value": "ALL",
+        "text": "Semua Modul"
+      },
+      {
+        "value": "01a26fe1-2849-7080-a989-1d722760dc45",
+        "text": "BL-301-111111"
+      },
+      {
+        "value": "01a26fe1-2876-7188-89d4-e8688b9bc08b",
+        "text": "BL-301-222222"
+      },
+      {
+        "value": "01a26fe1-28a4-72e0-86db-7539a24ca777",
+        "text": "BL-301-333333"
+      },
+      {
+        "value": "01a26fe1-301c-71b5-8557-6d48ba18c008",
+        "text": "BL-301-444444"
+      }
+    ],
+    "colOverflow": {
+      "clientWidth": 976,
+      "scrollWidth": 1048,
+      "overflowPx": 72
+    },
+    "columns": [
+      {
+        "title": "1. Belum Dikerjakan",
+        "count": "4"
+      },
+      {
+        "title": "2. Dikerjakan",
+        "count": "2"
+      },
+      {
+        "title": "3. Ditinjau",
+        "count": "2"
+      },
+      {
+        "title": "4. Selesai",
+        "count": "3"
+      }
+    ],
+    "cardCount": 11,
+    "cards": [
+      {
+        "taskCode": "TSK-ANU-011",
+        "title": "Optimasi Query Agregasi Progres < 200ms p95",
+        "moduleLineText": "Integrasi Modul Farmasi & Kasir · API Kontrak E-5, D-3, dan D-4",
+        "moduleLineTruncated": true,
+        "moduleLineHasTooltip": false,
+        "moduleLineClientW": 198,
+        "moduleLineScrollW": 330,
+        "showsModuleCode": false,
+        "footerLeftText": "29 Des · Belum ada PIC",
+        "footerLeftTruncated": false,
+        "statusLabel": "→ Detail"
+      },
+      {
+        "taskCode": "TSK-ANU-008",
+        "title": "Konfigurasi Lingkungan Demo 5 Service Terintegrasi",
+        "moduleLineText": "Fase Desain & Persiapan Lingkungan · Weekly Rollover & Audit Trail MoM",
+        "moduleLineTruncated": true,
+        "moduleLineHasTooltip": false,
+        "moduleLineClientW": 198,
+        "moduleLineScrollW": 379,
+        "showsModuleCode": false,
+        "footerLeftText": "25 Des · Belum ada PIC",
+        "footerLeftTruncated": false,
+        "statusLabel": "→ Detail"
+      },
+      {
+        "taskCode": "TSK-ANU-009",
+        "title": "Penambahan Ceklis PM Dinamis Per Tugas",
+        "moduleLineText": "Modul Registrasi & Rekam Medis Pasien · Dual-Approval & Definition of Done",
+        "moduleLineTruncated": true,
+        "moduleLineHasTooltip": false,
+        "moduleLineClientW": 198,
+        "moduleLineScrollW": 398,
+        "showsModuleCode": false,
+        "footerLeftText": "27 Des · Belum ada PIC",
+        "footerLeftTruncated": true,
+        "statusLabel": "Menunggu Dual-Approval"
+      },
+      {
+        "taskCode": "TSK-ANU-010",
+        "title": "Sinkronisasi Jadwal Rapat Evaluasi Mingguan",
+        "moduleLineText": "Fase Desain & Persiapan Lingkungan · Weekly Rollover & Audit Trail MoM",
+        "moduleLineTruncated": true,
+        "moduleLineHasTooltip": false,
+        "moduleLineClientW": 198,
+        "moduleLineScrollW": 379,
+        "showsModuleCode": false,
+        "footerLeftText": "28 Des · Belum ada PIC",
+        "footerLeftTruncated": false,
+        "statusLabel": "→ Detail"
+      },
+      {
+        "taskCode": "TSK-ANU-006",
+        "title": "Interceptor Dependensi HARD_BLOCK & WARNING di Kanban",
+        "moduleLineText": "Modul Registrasi & Rekam Medis Pasien · Hierarki & State Machine 4 Status",
+        "moduleLineTruncated": true,
+        "moduleLineHasTooltip": false,
+        "moduleLineClientW": 198,
+        "moduleLineScrollW": 391,
+        "showsModuleCode": false,
+        "footerLeftText": "23 Des · Rama",
+        "footerLeftTruncated": false,
+        "statusLabel": "→ Detail"
+      },
+      {
+        "taskCode": "TSK-ANU-007",
+        "title": "Integrasi Dropdown Assignee Modul SDM F-2",
+        "moduleLineText": "Integrasi Modul Farmasi & Kasir · API Kontrak E-5, D-3, dan D-4",
+        "moduleLineTruncated": true,
+        "moduleLineHasTooltip": false,
+        "moduleLineClientW": 198,
+        "moduleLineScrollW": 330,
+        "showsModuleCode": false,
+        "footerLeftText": "24 Des · Fadhilah",
+        "footerLeftTruncated": false,
+        "statusLabel": "→ Detail"
+      },
+      {
+        "taskCode": "TSK-ANU-004",
+        "title": "Endpoint API-K04-01 & API-K04-02 Kontrak v1.5",
+        "moduleLineText": "Integrasi Modul Farmasi & Kasir · API Kontrak E-5, D-3, dan D-4",
+        "moduleLineTruncated": true,
+        "moduleLineHasTooltip": false,
+        "moduleLineClientW": 198,
+        "moduleLineScrollW": 330,
+        "showsModuleCode": false,
+        "footerLeftText": "21 Des · Haekal",
+        "footerLeftTruncated": true,
+        "statusLabel": "Menunggu Tinjauan"
+      },
+      {
+        "taskCode": "TSK-ANU-005",
+        "title": "Penyusunan Dokumen SOP Serah Terima Sprint",
+        "moduleLineText": "Fase Desain & Persiapan Lingkungan · Weekly Rollover & Audit Trail MoM",
+        "moduleLineTruncated": true,
+        "moduleLineHasTooltip": false,
+        "moduleLineClientW": 198,
+        "moduleLineScrollW": 379,
+        "showsModuleCode": false,
+        "footerLeftText": "22 Des · Nayara",
+        "footerLeftTruncated": true,
+        "statusLabel": "Menunggu Tinjauan"
+      },
+      {
+        "taskCode": "TSK-ANU-001",
+        "title": "Skema Database UUID v7 & Enum 4 Status",
+        "moduleLineText": "Modul Registrasi & Rekam Medis Pasien · Hierarki & State Machine 4 Status",
+        "moduleLineTruncated": true,
+        "moduleLineHasTooltip": false,
+        "moduleLineClientW": 198,
+        "moduleLineScrollW": 391,
+        "showsModuleCode": false,
+        "footerLeftText": "18 Des · Haekal",
+        "footerLeftTruncated": false,
+        "statusLabel": "✓ SELESAI"
+      },
+      {
+        "taskCode": "TSK-ANU-002",
+        "title": "Gerbang Dual-Approval TL & PM dengan E-3 Readiness",
+        "moduleLineText": "Modul Registrasi & Rekam Medis Pasien · Dual-Approval & Definition of Done",
+        "moduleLineTruncated": true,
+        "moduleLineHasTooltip": false,
+        "moduleLineClientW": 198,
+        "moduleLineScrollW": 398,
+        "showsModuleCode": false,
+        "footerLeftText": "19 Des · Rama",
+        "footerLeftTruncated": false,
+        "statusLabel": "✓ SELESAI"
+      },
+      {
+        "taskCode": "TSK-ANU-003",
+        "title": "Verifikasi JWT HS256 Lokal F-1 & Guard D-1 Fail-Closed",
+        "moduleLineText": "Integrasi Modul Farmasi & Kasir · API Kontrak E-5, D-3, dan D-4",
+        "moduleLineTruncated": true,
+        "moduleLineHasTooltip": false,
+        "moduleLineClientW": 198,
+        "moduleLineScrollW": 330,
+        "showsModuleCode": false,
+        "footerLeftText": "20 Des · Muhammad",
+        "footerLeftTruncated": false,
+        "statusLabel": "✓ SELESAI"
+      }
+    ]
+  },
+  "colOverflow1440": {
+    "clientWidth": 1136,
+    "scrollWidth": 1136,
+    "overflowPx": 0
+  },
+  "projectsAudit": [
+    {
+      "code": "BL-301-111111",
+      "name": "Modul Registrasi & Rekam Medis Pasien",
+      "description": "Seeded from E-3 Baseline #301 (SCOPE)",
+      "countText": "0 Tugas · 2 Fitur",
+      "titleClipped": false,
+      "hasTitleTooltip": true
+    },
+    {
+      "code": "BL-301-222222",
+      "name": "Integrasi Modul Farmasi & Kasir",
+      "description": "Seeded from E-3 Baseline #301 (SCOPE)",
+      "countText": "0 Tugas · 1 Fitur",
+      "titleClipped": false,
+      "hasTitleTooltip": true
+    },
+    {
+      "code": "BL-301-333333",
+      "name": "Fase Desain & Persiapan Lingkungan",
+      "description": "Seeded from E-3 Baseline #301 (TIMELINE)",
+      "countText": "0 Tugas · 1 Fitur",
+      "titleClipped": false,
+      "hasTitleTooltip": true
+    },
+    {
+      "code": "BL-301-444444",
+      "name": "Fase Implementasi & Pengujian UAT",
+      "description": "Seeded from E-3 Baseline #301 (TIMELINE)",
+      "countText": "0 Tugas · 0 Fitur",
+      "titleClipped": false,
+      "hasTitleTooltip": true
+    }
+  ],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+  ],
+  "failedRequests": []
+}

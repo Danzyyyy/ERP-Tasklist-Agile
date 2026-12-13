@@ -1,0 +1,38 @@
+[
+  {
+    "id": "PR14-P18-01",
+    "group": "P-18",
+    "title": "Seed database bersih tidak menghasilkan project_id lama (PROJ-ERP-01/PRJ-001)",
+    "expected": "COUNT(legacy modules) = 0",
+    "actual": "COUNT(legacy modules) = 0; canonical modules = 3",
+    "status": "LULUS",
+    "note": ""
+  },
+  {
+    "id": "PR14-P18-02",
+    "group": "P-18",
+    "title": "Migrasi memindahkan PROJ-ERP-01 & PRJ-001 ke UUID kanonis dan menjaga relasi task",
+    "expected": "legacy modules=0; kedua modul ber-project_id kanonis; kedua task tetap terhubung & tampil di API proyek kanonis",
+    "actual": "legacy modules=0; 2 modul pindah ke 01924b1e-7f32-7a81-9b12-45e8a1234567; 2 task utuh & tampil di GET /projects/.../tasks (total=14)",
+    "status": "LULUS",
+    "note": ""
+  },
+  {
+    "id": "PR14-P19-01",
+    "group": "P-19",
+    "title": "Seed baseline v1 menyimpan baseline_version=1 di DB & respons API",
+    "expected": "HTTP 201; baselineVersion=1 di respons & DB; seededCount=4; orphanedModules=[]",
+    "actual": "HTTP 201; baselineVersion=1; DB baseline_version=1 pada 4/4 modul; orphaned=0; codes=['MOD-E4-CORE', 'MOD-E4-API', 'MOD-E4-OPS', 'BL-301-444444']",
+    "status": "LULUS",
+    "note": "Catatan minor: modul yang sudah ada dari DatabaseSeeder mempertahankan code MOD-E4-CORE/API/OPS karena update() sengaja tidak menimpa code; nama & baseline_version ter-update dengan benar."
+  },
+  {
+    "id": "PR14-P19-02",
+    "group": "P-19",
+    "title": "Re-seed v1 -> v2 memperbarui baseline_version=2, menjaga task lama, melaporkan orphanedModules tanpa hapus otomatis",
+    "expected": "HTTP 201; 3 modul tersisa baseline_version=2 + nama berubah; 1 modul dihapus muncul di orphanedModules (lastBaselineVersion=1, taskCount=4); total 12 task utuh & modul yatim tidak terhapus",
+    "actual": "HTTP 201; seededCount=3; DB 4 modul (3 ber-v2, 1 yatim tetap v1); total tasks=12 (utuh); orphanedModules=[MOD-E4-OPS, lastBaselineVersion=1, taskCount=4]",
+    "status": "LULUS",
+    "note": ""
+  }
+]

@@ -1,0 +1,64 @@
+========================================================================
+E4-T72 — RETEST LIVE TC-03, AU-01, AU-06 PADA PR #14 (fajri @ 69a9ae1)
+Waktu eksekusi : 2026-12-13 23:34:03 WIB
+Stack lokal    : D-1 :3000 | F-1 :4010 | E-3 :8000 | E-4 PR#14 :8001
+========================================================================
+
+[0] Login F-1 nyata: pm.uji (01929b4a-e567-73bb-8c78-6a7b8c9d0e14, PM) & amaliyah.tl (01929b4a-c345-7199-bf56-4d5e6f708192, TL) -> HTTP 200 (token disamarkan)
+
+------------------------------------------------------------------------
+[1] RETEST TC-03 — PATCH /tasks/{id}/pm-verify (DEC-06)
+------------------------------------------------------------------------
+  * PR14-TC03-01 (pmVerify body kosong {}) -> HTTP 422 | code=PM_VERIFICATION_REQUIRED | msg=Checklist verifikasi PM (3 sub-item) wajib diisi dan dicentang sebelum verifikasi dapat dilakukan.
+    HASIL: LULUS
+  * PR14-TC03-02 (pmVerify checklist objek kosong {"checklist":{}}) -> HTTP 422 | code=PM_VERIFICATION_REQUIRED | msg=Checklist verifikasi PM (3 sub-item) wajib diisi dan dicentang sebelum verifikasi dapat dilakukan.
+    HASIL: LULUS
+  * PR14-TC03-03 (pmVerify checklist array kosong {"checklist":[]}) -> HTTP 422 | code=PM_VERIFICATION_REQUIRED | msg=Checklist verifikasi PM (3 sub-item) wajib diisi dan dicentang sebelum verifikasi dapat dilakukan.
+    HASIL: LULUS
+  * PR14-TC03-04 (pmVerify checklist tidak lengkap (2/3, 1 false)) -> HTTP 422 | code=PM_VERIFICATION_REQUIRED | msg=Semua 3 sub-item ceklis PM wajib dicentang (item REVIEW_AND_TEST_PASSED belum terpenuhi).
+    HASIL: LULUS
+  * State TSK-ANU-004 pasca 4 penolakan: status=IN_REVIEW, is_pm_verified=False
+  * PR14-TC03-05 (checklist lengkap 3/3) -> HTTP 200 | is_pm_verified=True
+    HASIL: LULUS
+
+------------------------------------------------------------------------
+[2] RETEST AU-01 — TaskChangeLog Seluruh Transisi Termasuk DONE + Cek Nama Aktor
+------------------------------------------------------------------------
+  2a. Alur penuh pada TSK-ANU-010 (awal=TODO):
+      TODO -> IN_PROGRESS   : HTTP 200
+      IN_PROGRESS -> IN_REVIEW: HTTP 200
+      PM verify (3/3)       : HTTP 200
+      TL sign-off -> DONE   : HTTP 200 | status=DONE
+      GET /tasks/01a27040-3451-7150-a6c2-7db9bb363951/change-logs -> HTTP 200 | total entri=3
+        #1: action=STATUS_TRANSITION | IN_REVIEW -> DONE | actor_id=01929b4a-c345-7199-bf56-4d5e6f708192 | actor_name='User' | ts=2026-12-13T16:34:04.000000Z
+        #2: action=STATUS_TRANSITION | IN_PROGRESS -> IN_REVIEW | actor_id=01929b4a-e567-73bb-8c78-6a7b8c9d0e14 | actor_name='User' | ts=2026-12-13T16:34:03.000000Z
+        #3: action=STATUS_TRANSITION | TODO -> IN_PROGRESS | actor_id=01929b4a-e567-73bb-8c78-6a7b8c9d0e14 | actor_name='User' | ts=2026-12-13T16:34:03.000000Z
+      Semua 3 transisi tercatat? True (['IN_REVIEW->DONE', 'IN_PROGRESS->IN_REVIEW', 'TODO->IN_PROGRESS'])
+      Cek nama aktor generik 'User': 3/3 entri masih 'User'!
+  2b. TL sign-off TSK-ANU-004 -> HTTP 200 (status=DONE) | change-logs=1 entri (latest=IN_REVIEW->DONE, actor='User')
+
+------------------------------------------------------------------------
+[3] RETEST AU-06 — Idempotency Review 409 DUPLICATE_REVIEW + Siklus Rework
+------------------------------------------------------------------------
+  3a. Submit #1 (siklus 1, RESULT_REVIEW PASSED) -> HTTP 200 | id=01a27041-1916-7335-aa61-862db94a1bae | review_cycle=1 | reviewer_name='User'
+  3b. Submit #2 (duplikat siklus 1) -> HTTP 409 | code=DUPLICATE_REVIEW | existingLog.id=01a27041-1916-7335-aa61-862db94a1bae | total review_logs=1
+      HASIL PR14-AU06-01: LULUS
+  3c. ACCEPTANCE_REVIEW REJECTED -> HTTP 200 | status=IN_PROGRESS | is_rework=True
+  3d. Transisi balik IN_PROGRESS -> IN_REVIEW -> HTTP 200
+  3e. Submit RESULT_REVIEW PASSED siklus 2 -> HTTP 200 | id=01a27041-19f1-70ae-95d7-67fa1bb1b130 | review_cycle=2
+  3f. Submit duplikat siklus 2 -> HTTP 409 | code=DUPLICATE_REVIEW
+  3g. Change logs TSK-ANU-005 pasca rework: 2 entri (transisi: [('IN_PROGRESS', 'IN_REVIEW'), ('IN_REVIEW', 'IN_PROGRESS')])
+      HASIL PR14-AU06-02: LULUS
+
+========================================================================
+RINGKASAN E4-T72 (PR #14 fajri @ 69a9ae1):
+  - PR14-TC03-01 [LULUS]: pmVerify body kosong {}
+  - PR14-TC03-02 [LULUS]: pmVerify checklist objek kosong {"checklist":{}}
+  - PR14-TC03-03 [LULUS]: pmVerify checklist array kosong {"checklist":[]}
+  - PR14-TC03-04 [LULUS]: pmVerify checklist tidak lengkap (2/3, 1 false)
+  - PR14-TC03-05 [LULUS]: pmVerify checklist lengkap 3/3
+  - PR14-AU01-01 [LULUS]: Semua transisi (TODO->IN_PROGRESS->IN_REVIEW->DONE) tercatat di change-logs
+  - PR14-AU01-02 [CATATAN / TEMUAN MINOR]: Cek nama aktor di change-logs (masih generik 'User' atau nama asli F-1)
+  - PR14-AU06-01 [LULUS]: Review duplikat siklus sama ditolak 409 DUPLICATE_REVIEW tanpa log baru
+  - PR14-AU06-02 [LULUS]: Setelah REJECTED & rework, review baru siklus 2 lolos dan duplikat siklus 2 ditolak 409
+========================================================================

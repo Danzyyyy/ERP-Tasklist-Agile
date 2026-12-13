@@ -1,0 +1,83 @@
+[
+  {
+    "id": "PR14-TC03-01",
+    "group": "TC-03",
+    "title": "pmVerify body kosong {}",
+    "expected": "HTTP 422 code=PM_VERIFICATION_REQUIRED",
+    "actual": "HTTP 422 code=PM_VERIFICATION_REQUIRED (Checklist verifikasi PM (3 sub-item) wajib diisi dan dicentang sebelum verifikasi dapat dilakukan.)",
+    "status": "LULUS",
+    "note": ""
+  },
+  {
+    "id": "PR14-TC03-02",
+    "group": "TC-03",
+    "title": "pmVerify checklist objek kosong {\"checklist\":{}}",
+    "expected": "HTTP 422 code=PM_VERIFICATION_REQUIRED",
+    "actual": "HTTP 422 code=PM_VERIFICATION_REQUIRED (Checklist verifikasi PM (3 sub-item) wajib diisi dan dicentang sebelum verifikasi dapat dilakukan.)",
+    "status": "LULUS",
+    "note": ""
+  },
+  {
+    "id": "PR14-TC03-03",
+    "group": "TC-03",
+    "title": "pmVerify checklist array kosong {\"checklist\":[]}",
+    "expected": "HTTP 422 code=PM_VERIFICATION_REQUIRED",
+    "actual": "HTTP 422 code=PM_VERIFICATION_REQUIRED (Checklist verifikasi PM (3 sub-item) wajib diisi dan dicentang sebelum verifikasi dapat dilakukan.)",
+    "status": "LULUS",
+    "note": ""
+  },
+  {
+    "id": "PR14-TC03-04",
+    "group": "TC-03",
+    "title": "pmVerify checklist tidak lengkap (2/3, 1 false)",
+    "expected": "HTTP 422 code=PM_VERIFICATION_REQUIRED",
+    "actual": "HTTP 422 code=PM_VERIFICATION_REQUIRED (Semua 3 sub-item ceklis PM wajib dicentang (item REVIEW_AND_TEST_PASSED belum terpenuhi).)",
+    "status": "LULUS",
+    "note": ""
+  },
+  {
+    "id": "PR14-TC03-05",
+    "group": "TC-03",
+    "title": "pmVerify checklist lengkap 3/3",
+    "expected": "HTTP 200; is_pm_verified=true",
+    "actual": "HTTP 200; is_pm_verified=True",
+    "status": "LULUS",
+    "note": ""
+  },
+  {
+    "id": "PR14-AU01-01",
+    "group": "AU-01",
+    "title": "Semua transisi (TODO->IN_PROGRESS->IN_REVIEW->DONE) tercatat di change-logs",
+    "expected": "Seluruh transisi termasuk DONE tercatat dengan aktor, status lama->baru, dan timestamp",
+    "actual": "HTTP 200, 3 entri tercatat: ['IN_REVIEW->DONE', 'IN_PROGRESS->IN_REVIEW', 'TODO->IN_PROGRESS'] (lengkap dengan changed_by_id & created_at)",
+    "status": "LULUS",
+    "note": "CATATAN: pm-verify sendiri tidak menulis entri change-log terpisah, hanya transisi status & signOffTl."
+  },
+  {
+    "id": "PR14-AU01-02",
+    "group": "AU-01",
+    "title": "Cek nama aktor di change-logs (masih generik 'User' atau nama asli F-1)",
+    "expected": "Nama aktor di change-logs informatif (nama/username akun F-1, bukan generik 'User')",
+    "actual": "TEMUAN: 3/3 entri masih mencatat changed_by_name='User' (changed_by_id terisi UUID F-1 valid, namun VerifyJwtToken.php:144 fallback 'User' karena JWT F-1 hanya berisi accountId & roleCode)",
+    "status": "CATATAN / TEMUAN MINOR",
+    "note": "Bug minor / keterbatasan hulu F-1: JWT F-1 tidak menyertakan klaim name/username sehingga VerifyJwtToken fallback ke 'User'."
+  },
+  {
+    "id": "PR14-AU06-01",
+    "group": "AU-06",
+    "title": "Review duplikat siklus sama ditolak 409 DUPLICATE_REVIEW tanpa log baru",
+    "expected": "Submit #1 HTTP 200 (cycle=1); Submit #2 HTTP 409 code=DUPLICATE_REVIEW; total log tetap 1",
+    "actual": "Submit #1 HTTP 200 (id=01a27041-1916-7335-aa61-862db94a1bae, cycle=1); Submit #2 HTTP 409 code=DUPLICATE_REVIEW (existingLog=01a27041-1916-7335-aa61-862db94a1bae); total review_logs=1",
+    "status": "LULUS",
+    "note": ""
+  },
+  {
+    "id": "PR14-AU06-02",
+    "group": "AU-06",
+    "title": "Setelah REJECTED & rework, review baru siklus 2 lolos dan duplikat siklus 2 ditolak 409",
+    "expected": "REJECTED -> IN_PROGRESS (is_rework=true + change-log); balik IN_REVIEW; review siklus 2 HTTP 200 (review_cycle=2); duplikat siklus 2 HTTP 409",
+    "actual": "REJECTED HTTP 200 (is_rework=True); balik IN_REVIEW HTTP 200; siklus 2 HTTP 200 (review_cycle=2); duplikat siklus 2 HTTP 409; rework change-logs=2",
+    "status": "LULUS",
+    "note": ""
+  }
+]

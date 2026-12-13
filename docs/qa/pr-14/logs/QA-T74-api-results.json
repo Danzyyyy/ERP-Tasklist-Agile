@@ -1,0 +1,47 @@
+[
+  {
+    "id": "PR14-REG-01",
+    "group": "Regression",
+    "title": "Alur penuh TODO -> IN_PROGRESS -> IN_REVIEW -> PM Verify -> TL Sign-off -> DONE + rekalkulasi progres",
+    "expected": "Semua langkah HTTP 200, status akhir DONE, completedTasks naik +1 & persentase progres meningkat",
+    "actual": "HTTP 200 di 4 langkah; status=DONE; completedTasks 3->4; progres 43.48%->46.38%",
+    "status": "LULUS",
+    "note": ""
+  },
+  {
+    "id": "PR14-REG-02",
+    "group": "Regression",
+    "title": "Jalur CANCELLED via /active-change wajib MoM Reference ID, tercatat di change-logs, dan dikeluarkan dari progres",
+    "expected": "Tanpa MoM HTTP 422; dengan MoM HTTP 200 status=CANCELLED, log CANCELLED+MoM tercatat, totalTasks turun -1 & cancelledTasks naik +1",
+    "actual": "Tanpa MoM HTTP 422; dengan MoM HTTP 200 status=CANCELLED; audit CANCELLED=True; totalTasks 11->10, cancelledTasks 1->2; progres 46.38%->50.79%",
+    "status": "LULUS",
+    "note": ""
+  },
+  {
+    "id": "PR14-REG-03A",
+    "group": "Regression",
+    "title": "Dual-Approval PM & TL (urutan TL dulu -> PM kedua) mengunci lalu membuka rilis IN_PROGRESS",
+    "expected": "0-approval HTTP 422; TL-only HTTP 422; setelah TL+PM approve HTTP 200 IN_PROGRESS",
+    "actual": "Create HTTP 201 (TSK-QA-PR14-01); 0-approval HTTP 422; TL-only HTTP 422; TL->PM approve HTTP 200 -> IN_PROGRESS HTTP 200",
+    "status": "LULUS",
+    "note": ""
+  },
+  {
+    "id": "PR14-REG-03B",
+    "group": "Regression",
+    "title": "Dual-Approval urutan balik (PM approve pertama -> TL approve kedua) saat E3_SERVICE_TOKEN tidak diset",
+    "expected": "Kedua approval HTTP 200 dan tugas ter-rilis (E-3 /execution-readiness sendiri menerima token TL dengan HTTP 200)",
+    "actual": "PM approve HTTP 200, tetapi TL approve kedua gagal HTTP 422: 'Token tidak ada atau tidak valid.' (resolveE3Token membuang JWT TL & fallback ke E3_SERVICE_TOKEN kosong)",
+    "status": "GAGAL",
+    "note": "Temuan BUG-PR14-03 (Medium): ExternalIntegrationService::resolveE3Token() hanya meneruskan token PM/SA/ADMIN dan mengganti token TL dengan E3_SERVICE_TOKEN (kosong di env default), sehingga jika PM approve lebih dulu lalu TL approve terakhir, E-3 membalas 401 dan E-4 menolak 422."
+  },
+  {
+    "id": "PR14-REG-04",
+    "group": "Regression",
+    "title": "Guard state machine & dependensi (HARD_BLOCK 422, skip TODO->DONE 422, TL signoff tanpa PM verify 422, WARNING 409 + confirm)",
+    "expected": "HARD_BLOCK=422; skip TODO->DONE=422; TL signoff tanpa PM verify=422; WARNING=409 lalu confirm_warnings=true->200",
+    "actual": "HARD_BLOCK=422; skip=422; tl-signoff tanpa PM=422; WARNING=409 (DEPENDENCY_WARNING_CONFIRMATION_REQUIRED) -> confirm=200",
+    "status": "LULUS",
+    "note": ""
+  }
+]

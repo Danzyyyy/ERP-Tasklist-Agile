@@ -1,0 +1,44 @@
+========================================================================
+E4-T74 (BAGIAN A) — REGRESSION ALUR UTAMA API PADA PR #14
+Waktu eksekusi : 2026-12-13 23:43:58 WIB
+Branch E-4     : fajri @ 69a9ae1 (PR #14)
+========================================================================
+
+[SETUP] DB fresh seeded + E-3 baseline v1 seeded (4 modul)
+[SETUP] Progres awal: 43.48% | totalTasks=11 | completed=3 | cancelled=1 | hours=30/69
+
+------------------------------------------------------------------------
+[1] REGRESSION ALUR UTAMA: TODO -> IN_PROGRESS -> IN_REVIEW -> DONE
+------------------------------------------------------------------------
+  TSK-ANU-010: TODO->IN_PROGRESS (200) -> IN_REVIEW (200) -> pm-verify (200) -> tl-signoff (200, status=DONE)
+  Progres berubah: 43.48% (completed=3) -> 46.38% (completed=4)
+  HASIL PR14-REG-01: LULUS
+
+------------------------------------------------------------------------
+[2] REGRESSION JALUR CANCELLED (PATCH /active-change + MoM)
+------------------------------------------------------------------------
+  2a. CANCELLED tanpa mom_reference_id -> HTTP 422 | msg='MoM Reference ID (D-3) wajib diisi untuk mengubah tugas aktif.'
+  2b. CANCELLED dengan MoM -> HTTP 200 | status=CANCELLED | audit CANCELLED+MoM=True
+      Progres denominator: totalTasks 11->10 | cancelled 1->2 | persen 46.38%->50.79%
+  HASIL PR14-REG-02: LULUS
+
+------------------------------------------------------------------------
+[3] REGRESSION DUAL-APPROVAL GATE PM & TL + E-3 READINESS
+------------------------------------------------------------------------
+  3a. Buat tugas baru TSK-QA-PR14-01 -> HTTP 201 (status=TODO)
+  3b. Pindah ke IN_PROGRESS sebelum approval -> HTTP 422 | msg='Tugas masih berstatus DRAFT dan belum disetujui rilis (Dual-Approval) oleh TL dan PM.'
+  3c. TL approve dulu -> HTTP 200 | coba IN_PROGRESS (hanya TL) -> HTTP 422
+  3d. PM approve kedua -> HTTP 200 | coba IN_PROGRESS -> HTTP 200 (status=IN_PROGRESS)
+  HASIL PR14-REG-03A (TL -> PM): LULUS
+  3e. Urutan balik PM->TL (TSK-QA-PR14-02): PM approve -> HTTP 200; TL approve kedua -> HTTP 422 | msg='Token tidak ada atau tidak valid.'
+  HASIL PR14-REG-03B (PM -> TL): GAGAL (BUG DITEMUKAN)
+
+------------------------------------------------------------------------
+[4] REGRESSION STATE MACHINE & DEPENDENCY GUARDS (422 & 409)
+------------------------------------------------------------------------
+  4a. HARD_BLOCK (TSK-ANU-011 -> IN_PROGRESS + assignee) -> HTTP 422 | msg='Tugas belum dapat dimulai karena prasyarat HARD_BLOCK belum DONE: TSK-ANU-004.' | errors={'dependencies': ['Tugas belum dapat dimulai karena prasyarat HARD_BLOCK belum DONE: TSK-ANU-004.']}
+  4b. Lompat status TODO -> DONE (TSK-ANU-008) -> HTTP 422 | msg='Verifikasi ceklis PM wajib dipenuhi sebelum tugas dapat berstatus Done.'
+  4c. TL sign-off tanpa PM verify (TSK-ANU-005) -> HTTP 422 | msg='Verifikasi ceklis PM wajib dipenuhi sebelum TL dapat mengesahkan tugas menjadi Done.'
+  4d. WARNING dep (TSK-ANU-008 -> IN_PROGRESS + assignee): tanpa confirm -> HTTP 409 (DEPENDENCY_WARNING_CONFIRMATION_REQUIRED); dengan confirm_warnings=true -> HTTP 200
+  HASIL PR14-REG-04: LULUS
+========================================================================

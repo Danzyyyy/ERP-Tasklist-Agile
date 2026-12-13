@@ -1,0 +1,44 @@
+========================================================================
+E4-T73 — UJI LIVE P-18 (MIGRASI PROJECT ID) & P-19 (BASELINE VERSION)
+Waktu eksekusi : 2026-12-13 23:37:53 WIB
+Branch E-4     : fajri @ 69a9ae1 (PR #14)
+========================================================================
+
+------------------------------------------------------------------------
+[1] PENGUJIAN P-18 — Migrasi PROJ-ERP-01 / PRJ-001 ke UUID Kanonis
+------------------------------------------------------------------------
+  1a. Clean migrate:fresh --seed -> legacy modules (PROJ-ERP-01/PRJ-001)=0, canonical modules=3
+  1b. Sebelum migrasi P-18: legacy modules=2 (PROJ-ERP-01 + PRJ-001) dengan 2 task terhubung
+      Sesudah migrasi P-18: legacy modules=0 | migrated_rows=[('01a1cc5d-ce55-7284-a731-f38dbc2a06c0', '01924b1e-7f32-7a81-9b12-45e8a1234567', 'MOD-LEG-01'), ('01a1cc5d-ce55-7284-a731-f38dbc2a06c1', '01924b1e-7f32-7a81-9b12-45e8a1234567', 'MOD-LEG-02')]
+      Task tetap terhubung lewat module_id: [('01a1cc5d-ce55-7284-a731-000000000001', '01a1cc5d-ce55-7284-a731-f38dbc2a06c0', 'TSK-LEG-001', 'TODO'), ('01a1cc5d-ce55-7284-a731-000000000002', '01a1cc5d-ce55-7284-a731-f38dbc2a06c1', 'TSK-LEG-002', 'DONE')]
+      GET /projects/01924b1e-7f32-7a81-9b12-45e8a1234567/tasks -> HTTP 200 | total=14 | TSK-LEG-001 & 002 tampil=True
+      HASIL PR14-P18-02: LULUS
+
+------------------------------------------------------------------------
+[2] PENGUJIAN P-19 — Seed Baseline v1 -> Re-seed v2 & orphanedModules
+------------------------------------------------------------------------
+  2a. Kondisi awal E-3 baseline 301 v1: 4 item
+  2b. POST seed-from-baseline (v1) -> HTTP 201 | baselineId=301 | baselineVersion=1 | seededCount=4 | orphaned=0
+      - code=MOD-E4-CORE | uuid=01a27044-a11c-71dc-87cb-9ca8761adabc | baselineVersion=1 | name='Modul Registrasi & Rekam Medis Pasien'
+      - code=MOD-E4-API | uuid=01a27044-a11f-73cb-8aa6-0a0732170ba1 | baselineVersion=1 | name='Integrasi Modul Farmasi & Kasir'
+      - code=BL-301-444444 | uuid=01a27044-a2a7-7118-bb17-9a8bb10925cc | baselineVersion=1 | name='Fase Implementasi & Pengujian UAT'
+      - code=MOD-E4-OPS | uuid=01a27044-a123-72fa-af4c-bf6b482f8c28 | baselineVersion=1 | name='Fase Desain & Persiapan Lingkungan'
+      DB E-4 pasca seed v1: 4 modul, semua baseline_version==1? True, total tasks=12
+      [OBSERVASI PR #14]: Kode modul hasil seed pada DB pre-seeded: ['MOD-E4-CORE', 'MOD-E4-API', 'MOD-E4-OPS', 'BL-301-444444']
+      (ModuleController.php:184 tidak mengubah kolom code saat $existing ditemukan; modul lama MOD-E4-CORE/API/OPS tetap memakai kode lamanya, hanya modul baru mendapat BL-301-444444.)
+
+  2c. E-3 diubah ke v2: item ...1111 di-rename, item ...3333 ('Fase Desain & Persiapan Lingkungan') dihapus dari baseline v2
+  2d. POST seed-from-baseline (v2) -> HTTP 201 | baselineVersion=2 | seededCount=3 | orphanedCount=1
+      [UPDATED] code=MOD-E4-CORE | baselineVersion=2 | name='Modul Registrasi & Rekam Medis Pasien [REVISI V2]'
+      [UPDATED] code=MOD-E4-API | baselineVersion=2 | name='Integrasi Modul Farmasi & Kasir'
+      [UPDATED] code=BL-301-444444 | baselineVersion=2 | name='Fase Implementasi & Pengujian UAT'
+      [ORPHAN]  code=MOD-E4-OPS | name='Fase Desain & Persiapan Lingkungan' | lastBaselineVersion=1 | taskCount=4
+      DB E-4 pasca re-seed v2: total modul=4 (modul yatim TIDAK dihapus), total tasks=12 (sebelum=12), tasks di modul yatim=4
+        DB row: code=MOD-E4-CORE | baseline_version=2 | name='Modul Registrasi & Rekam Medis Pasien [REVISI V2]'
+        DB row: code=MOD-E4-API | baseline_version=2 | name='Integrasi Modul Farmasi & Kasir'
+        DB row: code=MOD-E4-OPS | baseline_version=1 | name='Fase Desain & Persiapan Lingkungan'
+        DB row: code=BL-301-444444 | baseline_version=2 | name='Fase Implementasi & Pengujian UAT'
+      HASIL PR14-P19-02: LULUS
+
+  2e. Pemulihan E-3 -> v1 & re-seed E-4 -> HTTP 201 (kondisi bersih 4 modul v1)
+========================================================================

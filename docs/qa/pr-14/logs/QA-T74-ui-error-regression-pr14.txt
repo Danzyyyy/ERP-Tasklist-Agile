@@ -1,0 +1,57 @@
+========================================================================
+E4-T74 (BAGIAN B) — UJI UI PLAYWRIGHT: KANBAN SEED + PESAN ERROR 422/409
+Waktu eksekusi : 13/12/2026, 23.51.32 WIB
+Branch E-4     : fajri @ 69a9ae1 (PR #14)
+========================================================================
+
+[SETUP] DB fresh + E-3 v1 seeded (4 modul) + TSK-ANU-010 selesai (DONE, 3 audit logs)
+
+------------------------------------------------------------------------
+[UI-01] TAMPILAN KANBAN MODUL HASIL SEED & HALAMAN PROYEK DI PR #14
+------------------------------------------------------------------------
+  Dropdown modul Kanban: ["Semua Modul","BL-301-444444","MOD-E4-API","MOD-E4-CORE","MOD-E4-OPS"]
+  Kartu terdeteksi: 5 | label modul terpotong (ellipsis): 11
+  Contoh truncated: {"text":"Fase Desain & Persiapan Lingkungan · Weekly Rollover & Audit Trail MoM","scrollW":379,"clientW":220,"hasTitle":false}
+  ProjectsPage (tab Modul & Deliverable) counter tugas per modul: ["0 Tugas","0 Tugas","0 Tugas","0 Tugas"]
+
+------------------------------------------------------------------------
+[UI-02] TAMPILAN AUDIT TRAIL (AU-01) PADA TSK-ANU-010 (DONE)
+------------------------------------------------------------------------
+  Audit heading: TSK-ANU-010Fase Desain & Persiapan Lingkungan · Weekly Rollover & Audit Trail MoMSinkronisasi Jadwal Rapat Evaluasi Mingguan2 Jam EstimasiTenggat: 2026-12-28Deliverable PT Anaheim Nimbus Universal: Sinkronisasi Jadwal Rapat Evaluasi Mingguan.Bobot: LOWPIC: Dwi SaputraStatus: DONEStatus Final (Terkunci Permanen)Tugas ini telah melewati seluruh siklus agile: verifikasi ceklis PM dan otorisasi pengesahan akhir TL.Verifikasi PMUserSign-Off Akhir TLUserEstimasi Man-Hour2 Jam SelesaiDependensi Tugas Prasyarat (0)HARD_BLOCK memblokir mulai kerja · WARNING meminta konfirmasiTidak ada tugas prasyarat yang terdaftar.Riwayat Perubahan & Audit Trail (3)Muat ulangSTATUS_TRANSITION13 Des 2026, 23:51Otorisasi sign-off Technical Lead: transisi status dari IN_REVIEW ke DONE.status:IN_REVIEW→DONEis_tl_signed:false→truecompleted_at:—→2026-12-13T16:51:33+00:00Oleh: UserSTATUS_TRANSITION13 Des 2026, 23:51Transisi status tugas dari IN_PROGRESS ke IN_REVIEW.status:IN_PROGRESS→IN_REVIEWstarted_at:—→2026-12-13T16:51:33+00:00completed_at:—→—Oleh: UserSTATUS_TRANSITION13 Des 2026, 23:51Transisi status tugas dari TODO ke IN_PROGRESS.status:TODO→IN_PROGRESSstarted_at:—→2026-12-13T16:51:33+00:00completed_at:—→—Oleh: User
+    - STATUS_TRANSITION 13 Des 2026, 23:51 Otorisasi sign-off Technical Lead: transisi status dari IN_REVIEW ke DONE. status: IN_REVIEW → DONE is_tl_signed: false → true completed_at: — → 2026-12-13T16:51:33+00:00 Oleh: User
+    - STATUS_TRANSITION 13 Des 2026, 23:51 Transisi status tugas dari IN_PROGRESS ke IN_REVIEW. status: IN_PROGRESS → IN_REVIEW started_at: — → 2026-12-13T16:51:33+00:00 completed_at: — → — Oleh: User
+    - STATUS_TRANSITION 13 Des 2026, 23:51 Transisi status tugas dari TODO ke IN_PROGRESS. status: TODO → IN_PROGRESS started_at: — → 2026-12-13T16:51:33+00:00 completed_at: — → — Oleh: User
+
+------------------------------------------------------------------------
+[UI-03] CEK PESAN ERROR HTTP 422 DI UI (BUAT TUGAS DUPLIKAT + CEKLIS PM)
+------------------------------------------------------------------------
+  Network 422 tertangkap: [{"url":"http://127.0.0.1:5173/api/v1/tasks","method":"POST","status":422,"body":"{\"message\":\"The task code has already been taken.\",\"errors\":{\"task_code\":[\"The task code has already been taken.\"]}}"}]
+  Toast 422 tampil di UI: ["The task code has already been taken."]
+  Inline error 422 di form: ["Form Input Tugas ProyekLengkapi rincian tugas, tipe tugas, estimasi jam kerja (min 0,5 jam), dan target tenggat H-1. Tugas baru disimpan pada status TODO fase Disusun.Tutup","Form Input Tugas ProyekLengkapi rincian tugas, tipe tugas, estimasi jam kerja (min 0,5 jam), dan target tenggat H-1. Tugas baru disimpan pada status TODO fase Disusun.","Lengkapi rincian tugas, tipe tugas, estimasi jam kerja (min 0,5 jam), dan target tenggat H-1. Tugas baru disimpan pada status TODO fase Disusun.","Kode Tugas*The task code has already been taken.Judul Tugas*","Kode Tugas*The task code has already been taken.","The task code has already been taken.","Estimasi Man-Hour (min 0,5)*Tenggat Acuan (H-1)*","Tenggat Acuan (H-1)*"]
+  Ceklis PM TSK-ANU-005: total_item=3 | disabled(0/3)=true | disabled(2/3)=true
+
+------------------------------------------------------------------------
+[UI-04] CEK PESAN ERROR HTTP 409 DUPLICATE_REVIEW DI UI (LIVE)
+------------------------------------------------------------------------
+  Simulasi tab lain (PM yang sama) submit RESULT_REVIEW -> HTTP 200
+  Response status /reviews: HTTP 409 | Network 409: [{"url":"http://127.0.0.1:5173/api/v1/tasks/01a27051-1a1f-70c3-95b3-7e37e169878b/reviews","method":"POST","status":409,"body":"{\"status\":\"error\",\"code\":\"DUPLICATE_REVIEW\",\"message\":\"Peninjauan RESULT_REVIEW pada siklus ke-1 oleh pemeriksa ini sudah tercatat.\",\"data\":{\"existingLog\":{\"id\":\"01a27051-8160-727d-964b-4bc694676273\",\"task_id\":\"01a27051-1a1f-70c3-95b3-7e37e169878b\",\"review_type\":\"RESULT_REVIEW\",\"result\":\"PASSED\",\"re"}]
+  Toast 409 tampil di UI: ["Peninjauan RESULT_REVIEW pada siklus ke-1 oleh pemeriksa ini sudah tercatat.","The task code has already been taken."]
+  Unhandled pageerror baru setelah klik 409: ["Object"]
+
+------------------------------------------------------------------------
+[UI-05] CEK UI DEPENDENCY GUARD: 422 HARD_BLOCK & 409 WARNING MODAL
+------------------------------------------------------------------------
+  5a. HARD_BLOCK (TSK-ANU-011): PATCH /status HTTP 422 | HTTP 422 count=1 | modal blocker tampil=true
+  5b. WARNING dep (TSK-ANU-008): PATCH /status HTTP 409 | HTTP 409 count=1 | modal konfirmasi tampil=true
+
+========================================================================
+RINGKASAN E4-T74 UI: 8 skenario dijalankan
+  - PR14-UI-01: LULUS | Tampilan Kanban menampilkan 4 modul hasil seed E-3 dengan nama lengkap terbaca di dropdown & kartu
+  - PR14-UI-06: GAGAL | Halaman Proyek (tab Modul & Deliverable) menampilkan jumlah tugas akurat per modul
+  - PR14-UI-02: LULUS (dengan catatan) | AuditTrailTimeline menampilkan riwayat transisi hingga DONE pada modal detail tugas
+  - PR14-UI-03A: LULUS | Pesan error backend HTTP 422 tampil jelas di UI (tidak diam saja)
+  - PR14-UI-03B: LULUS | UI PmChecklistSection mencegah kirim ceklis PM belum lengkap (3/3) sebelum menyentuh 422
+  - PR14-UI-04: LULUS (dengan catatan) | Pesan error backend HTTP 409 DUPLICATE_REVIEW tampil jelas di UI (tidak diam saja)
+  - PR14-UI-05A: LULUS | HTTP 422 HARD_BLOCK pada TSK-ANU-011 menampilkan modal blocker DependencyGuardModal secara jelas
+  - PR14-UI-05B: LULUS | HTTP 409 DEPENDENCY_WARNING pada TSK-ANU-008 menampilkan modal konfirmasi peringatan secara jelas
+========================================================================

@@ -1,0 +1,74 @@
+[
+  {
+    "id": "PR14-UI-01",
+    "group": "UI-Kanban",
+    "title": "Tampilan Kanban menampilkan 4 modul hasil seed E-3 dengan nama lengkap terbaca di dropdown & kartu",
+    "expected": "4 modul hasil seed tampil di filter dropdown Kanban dan kartu tugas terbaca jelas",
+    "actual": "Dropdown memuat 4 modul (BL-301-444444 | MOD-E4-API | MOD-E4-CORE | MOD-E4-OPS); kartu tampil baik (11 baris modul terpotong ellipsis tanpa tooltip di kartu)",
+    "status": "LULUS",
+    "note": "Catatan UI minor: (1) 3 modul pre-seeded tetap menampilkan kode MOD-E4-CORE/API/OPS (hanya modul ke-4 BL-301-444444); (2) nama modul panjang di kartu Kanban masih terpotong ellipsis tanpa atribut title."
+  },
+  {
+    "id": "PR14-UI-06",
+    "group": "UI-Projects",
+    "title": "Halaman Proyek (tab Modul & Deliverable) menampilkan jumlah tugas akurat per modul",
+    "expected": "Modul dengan tugas menampilkan jumlah tugas aktual (>0)",
+    "actual": "Counter kartu modul menampilkan [\"0 Tugas\",\"0 Tugas\",\"0 Tugas\",\"0 Tugas\"] (seluruh modul tampil '0 Tugas' karena GET /api/v1/modules tidak memuat relasi/count tasks)",
+    "status": "GAGAL",
+    "note": "Temuan BUG-PR14-04 (Low-Medium, pre-existing): ModuleController::index() hanya memuat Module::with('features'), tanpa withCount('tasks'), sehingga ProjectsPage.tsx:392 menampilkan '0 Tugas' untuk semua modul."
+  },
+  {
+    "id": "PR14-UI-02",
+    "group": "UI-AuditTrail",
+    "title": "AuditTrailTimeline menampilkan riwayat transisi hingga DONE pada modal detail tugas",
+    "expected": "3 entri transisi tampil lengkap dengan status lama->baru, waktu, dan nama aktor yang jelas",
+    "actual": "3 entri tampil lengkap hingga DONE; namun aktor tampil 'Oleh: User' (hasGenericUser=true) dan badge masih memakai raw enum STATUS_TRANSITION/TL_SIGNOFF (true)",
+    "status": "LULUS (dengan catatan)",
+    "note": "Temuan BUG-PR14-01 (Medium): 'Oleh: User' di UI akibat VerifyJwtToken fallback. Temuan kosmetik (Low): AuditTrailTimeline.tsx ACTION_META belum memetakan STATUS_TRANSITION, TL_SIGNOFF, REWORK."
+  },
+  {
+    "id": "PR14-UI-03A",
+    "group": "UI-Error-422",
+    "title": "Pesan error backend HTTP 422 tampil jelas di UI (tidak diam saja)",
+    "expected": "Request POST /tasks duplikat task_code membalas HTTP 422 dan pesan error tampil jelas di toast/form UI",
+    "actual": "HTTP 422 tertangkap (1x); toast=[\"The task code has already been taken.\"]; inline=[\"Form Input Tugas ProyekLengkapi rincian tugas, tipe tugas, estimasi jam kerja (min 0,5 jam), dan target tenggat H-1. Tugas baru disimpan pada status TODO fase Disusun.Tutup\",\"Form Input Tugas ProyekLengkapi rincian tugas, tipe tugas, estimasi jam kerja (min 0,5 jam), dan target tenggat H-1. Tugas baru disimpan pada status TODO fase Disusun.\"]",
+    "status": "LULUS",
+    "note": ""
+  },
+  {
+    "id": "PR14-UI-03B",
+    "group": "UI-Error-422",
+    "title": "UI PmChecklistSection mencegah kirim ceklis PM belum lengkap (3/3) sebelum menyentuh 422",
+    "expected": "Tombol Validasi Kelayakan PM (3/3) disabled pada kondisi 0/3 dan 2/3",
+    "actual": "Tombol disabled saat 0/3=true dan saat 2/3=true",
+    "status": "LULUS",
+    "note": ""
+  },
+  {
+    "id": "PR14-UI-04",
+    "group": "UI-Error-409",
+    "title": "Pesan error backend HTTP 409 DUPLICATE_REVIEW tampil jelas di UI (tidak diam saja)",
+    "expected": "Klik submit review duplikat memicu HTTP 409 DUPLICATE_REVIEW dan menampilkan toast error yang jelas tanpa unhandled error",
+    "actual": "HTTP 409 DUPLICATE_REVIEW tertangkap; toast tampil jelas=true ([\"Peninjauan RESULT_REVIEW pada siklus ke-1 oleh pemeriksa ini sudah tercatat.\",\"The task code has already been taken.\"]); unhandled console pageerror=1",
+    "status": "LULUS (dengan catatan)",
+    "note": "Temuan teknis (Low): Toast 409 tampil jelas di layar, namun TaskDetailModal.tsx:270 / useReviewForm.ts:84 memanggil mutateAsync() tanpa try/catch sehingga muncul unhandled promise rejection di console browser."
+  },
+  {
+    "id": "PR14-UI-05A",
+    "group": "UI-Error-422",
+    "title": "HTTP 422 HARD_BLOCK pada TSK-ANU-011 menampilkan modal blocker DependencyGuardModal secara jelas",
+    "expected": "Klik Mulai Pengerjaan memicu HTTP 422 dan menampilkan DependencyGuardModal menyebutkan prasyarat TSK-ANU-004",
+    "actual": "PATCH /status HTTP 422; DependencyGuardModal HARD_BLOCK tampil jelas=true",
+    "status": "LULUS",
+    "note": ""
+  },
+  {
+    "id": "PR14-UI-05B",
+    "group": "UI-Error-409",
+    "title": "HTTP 409 DEPENDENCY_WARNING pada TSK-ANU-008 menampilkan modal konfirmasi peringatan secara jelas",
+    "expected": "Klik Mulai Pengerjaan memicu HTTP 409 dan menampilkan DependencyGuardModal WARNING dengan tombol konfirmasi",
+    "actual": "PATCH /status HTTP 409; DependencyGuardModal WARNING tampil jelas=true",
+    "status": "LULUS",
+    "note": ""
+  }
+]

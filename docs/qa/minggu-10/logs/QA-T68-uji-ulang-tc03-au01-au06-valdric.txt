@@ -1,0 +1,84 @@
+========================================================================
+E4-T68 — UJI ULANG TC-03, AU-01, AU-06 (QA INDEPENDEN - VALDRIC)
+Waktu eksekusi : 2026-12-13 21:47:35 WIB
+Versi E-4      : Danzyyyy/ERP-Tasklist-Agile branch main @ eab1a9f
+Versi F-1      : Izra29/PPL_F1 main @ 4b7c6eb (http://127.0.0.1:4010)
+Versi D-1      : iamhaekal23/d1-project-intake main @ acd7ce8 (:3000)
+Versi E-3      : alfimiftanur/PPL_E-3 dev @ 09b0c9f v0.5.2 (:8000)
+Mode layanan   : API nyata lokal (D-1 memakai SQLite Prisma lokal; F-2 tidak tersedia)
+========================================================================
+
+[0] Login F-1 nyata:
+    - pm.uji      -> HTTP 200 | role=PM | accountId=01929b4a-e567-73bb-8c78-6a7b8c9d0e14 (token disamarkan)
+    - amaliyah.tl -> HTTP 200 | role=TL | accountId=01929b4a-c345-7199-bf56-4d5e6f708192 (token disamarkan)
+    - dwi.saputra -> HTTP 200 | role=EMPLOYEE | accountId=01929b4a-83a1-7d55-8b12-9f7c2e4a6b10 (token disamarkan)
+
+[1] Inventaris task awal: GET /api/v1/tasks -> HTTP 200, total=12, distribusi={'IN_REVIEW': 2, 'IN_PROGRESS': 2, 'TODO': 4, 'CANCELLED': 1, 'DONE': 3}
+    - Target TC-03/AU-01 : TSK-ANU-004 (id=01a26fdb-a665-72c0-bce2-54545b1e5b12, status=IN_REVIEW, type=DEVELOPMENT, is_pm_verified=False)
+    - Target TC-03b/AU-06: TSK-ANU-005 (id=01a26fdb-a7b3-73ef-8953-4d2e0472951c, status=IN_REVIEW, type=ADMINISTRATIVE, is_pm_verified=False)
+
+------------------------------------------------------------------------
+[2] PENGUJIAN TC-03 — Gerbang Verifikasi Ceklis PM (PATCH /pm-verify)
+------------------------------------------------------------------------
+  2a. RET-TC03-01 (Negatif: body kosong {}) pada TSK-ANU-004 (sebelum: status=IN_REVIEW, is_pm_verified=False)
+      HTTP 200 | code=None | message=Ceklis verifikasi kelayakan PM berhasil divalidasi. Tombol otorisasi TL kini aktif.
+      Sesudah: status=IN_REVIEW, is_pm_verified=True, checklist_checked=3/3
+      HASIL RET-TC03-01: GAGAL (BUG TERKONFIRMASI)
+
+  2b. RET-TC03-02 (Batas: checklist 2/3, 1 item false) pada TSK-ANU-005
+      HTTP 422 | message=Semua 3 sub-item ceklis PM wajib dicentang (item REVIEW_AND_TEST_PASSED belum terpenuhi).
+      Sesudah: status=IN_REVIEW, is_pm_verified=False
+      HASIL RET-TC03-02: LULUS
+
+  2c. RET-TC03-03 (Positif: checklist lengkap 3/3) pada TSK-ANU-005
+      HTTP 200 | message=Ceklis verifikasi kelayakan PM berhasil divalidasi. Tombol otorisasi TL kini aktif.
+      Sesudah: status=IN_REVIEW, is_pm_verified=True
+      HASIL RET-TC03-03: LULUS
+
+------------------------------------------------------------------------
+[3] PENGUJIAN AU-01 — Jejak Audit Change Log Pasca Task DONE
+------------------------------------------------------------------------
+  3a. RET-AU01-01 (Transisi baru IN_REVIEW -> DONE via tl-signoff) pada TSK-ANU-004
+      PATCH /tl-signoff (amaliyah.tl) -> HTTP 200 | status=DONE | completed_at=2026-12-13T14:47:37.000000Z
+      GET /tasks/01a26fdb-a665-72c0-bce2-54545b1e5b12/change-logs -> HTTP 200 | jumlah entri=0 | raw={"status":"success","data":[]}
+      HASIL RET-AU01-01: GAGAL (BUG TERKONFIRMASI)
+
+  3b. RET-AU01-02 (Audit log pada 3 task DONE bawaan seed)
+      - TSK-ANU-001 (Skema Database UUID v7 & Enum 4 Status): HTTP 200, change-logs=0
+      - TSK-ANU-002 (Gerbang Dual-Approval TL & PM dengan E-3 Readiness): HTTP 200, change-logs=0
+      - TSK-ANU-003 (Verifikasi JWT HS256 Lokal F-1 & Guard D-1 Fail-Closed): HTTP 200, change-logs=0
+      HASIL RET-AU01-02: GAGAL (3/3 task DONE kosong)
+
+------------------------------------------------------------------------
+[4] PENGUJIAN AU-06 — Idempotency Submit Review Ganda (POST /reviews)
+------------------------------------------------------------------------
+  4a. RET-AU06-01 (Submit identik 2x pada siklus sama) pada TSK-ANU-005
+      Submit #1 (amaliyah.tl): HTTP 200 | log_id=01a26fdf-ab6b-7157-a453-309dbd1c3f9d
+      Submit #2 (identik)    : HTTP 200 | code=None | log_id=01a26fdf-ac2d-71ad-a2c9-4c086b96f28a
+      Total review_logs pada TSK-ANU-005 setelah 2x submit: 2
+        #1: id=01a26fdf-ab6b-7157-a453-309dbd1c3f9d type=RESULT_REVIEW result=PASSED reviewer=User created_at=2026-12-13T14:47:39.000000Z
+        #2: id=01a26fdf-ac2d-71ad-a2c9-4c086b96f28a type=RESULT_REVIEW result=PASSED reviewer=User created_at=2026-12-13T14:47:39.000000Z
+      HASIL RET-AU06-01: GAGAL (BUG TERKONFIRMASI)
+
+  4b. RET-AU06-02 (Siklus rework: REJECTED -> IN_PROGRESS is_rework=true -> kembali IN_REVIEW -> submit review baru) pada TSK-ANU-005
+      REJECTED ACCEPTANCE_REVIEW -> HTTP 200 | status=IN_PROGRESS | is_rework=True | is_pm_verified=False
+      Transisi balik IN_PROGRESS -> IN_REVIEW -> HTTP 200
+      Submit RESULT_REVIEW pasca rework -> HTTP 200 | log_id=01a26fdf-adc9-7096-a343-16e24c7afd88
+      HASIL RET-AU06-02: LULUS
+
+========================================================================
+RINGKASAN EKSEKUSI E4-T68 (main @ eab1a9f): Total 7 | Lulus 3 | Gagal 4
+  - RET-TC03-01: [GAGAL] TC-03 Negatif: pm-verify dengan body kosong {}
+  - RET-TC03-02: [LULUS] TC-03 Batas: pm-verify dengan checklist kurang 1 item (2/3)
+  - RET-TC03-03: [LULUS] TC-03 Positif: pm-verify dengan checklist lengkap 3/3
+  - RET-AU01-01: [GAGAL] AU-01: Change log tercatat setelah transisi IN_REVIEW -> DONE via tl-signoff
+  - RET-AU01-02: [GAGAL] AU-01: Kelengkapan change log pada 3 task DONE hasil seed
+  - RET-AU06-01: [GAGAL] AU-06: Submit review identik 2x pada siklus yang sama
+  - RET-AU06-02: [LULUS] AU-06 Siklus Rework: REJECTED -> IN_PROGRESS (rework) -> IN_REVIEW -> review baru
+Kesimpulan TC-03 / AU-01 / AU-06 pada baseline main eab1a9f:
+  * TC-03 : GAGAL (RET-TC03-01 body kosong lolos HTTP 200)
+  * AU-01 : GAGAL (RET-AU01-01 & RET-AU01-02 change-logs kosong 0 entri setelah DONE)
+  * AU-06 : GAGAL (RET-AU06-01 submit identik 2x lolos HTTP 200 & membuat 2 log duplikat)
+  Catatan: Konsisten 100% dengan RET-01 (10 Des 2026 00:39 WIB). Perbaikan P-20
+           (commit lokal 83a1f9f / PR #14 branch fajri) belum di-merge ke main eab1a9f.
+========================================================================
