@@ -9,8 +9,10 @@ use App\Enums\TaskStatus;
 use App\Enums\UserRole;
 use App\Models\Task;
 use App\Models\TaskApproval;
+use App\Models\TaskChangeLog;
 use App\Models\TaskPmChecklist;
 use App\Models\TaskReviewLog;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -164,7 +166,9 @@ class TaskStateMachineService
         TaskStatus $targetStatus,
         ?string $assigneeId = null,
         ?string $assigneeName = null,
-        bool $confirmWarnings = false
+        bool $confirmWarnings = false,
+        ?string $actorId = null,
+        ?string $actorName = null
     ): Task {
         // Enforce rule: Terminal state protection - DONE and CANCELLED tasks cannot move
         if (in_array($task->status, [TaskStatus::DONE, TaskStatus::CANCELLED], true)) {
@@ -205,15 +209,6 @@ class TaskStateMachineService
                     'warnings' => $depCheck['warnings'],
                 ], 409));
             }
-
-            if ($assigneeId) {
-                $task->assignee_id = $assigneeId;
-                $task->assignee_name = $assigneeName ?? $task->assignee_name;
-            }
-
-            if (!$task->started_at) {
-                $task->started_at = now();
-            }
         }
 
         // Enforce rule: To move to DONE, dual verification & sign-off is required
@@ -228,17 +223,55 @@ class TaskStateMachineService
                     'signoff' => ['Otorisasi sign-off khusus Technical Lead wajib dipenuhi sebelum tugas dapat berstatus Done.']
                 ]);
             }
-            $task->completed_at = $task->completed_at ?? now();
         }
 
-        $task->status = $targetStatus;
-        $task->save();
+        $oldStatus = $task->status?->value;
+        $resolvedActorId = $actorId ?: ($assigneeId ?: ($task->assignee_id ?: 'system'));
+        $resolvedActorName = $actorName ?: ($assigneeName ?: ($task->assignee_name ?: 'System'));
 
-        return $task->fresh(['approvals', 'pmChecklists']);
+        return DB::transaction(function () use ($task, $targetStatus, $assigneeId, $assigneeName, $oldStatus, $resolvedActorId, $resolvedActorName) {
+            if ($targetStatus === TaskStatus::IN_PROGRESS) {
+                if ($assigneeId) {
+                    $task->assignee_id = $assigneeId;
+                    $task->assignee_name = $assigneeName ?? $task->assignee_name;
+                }
+
+                if (!$task->started_at) {
+                    $task->started_at = now();
+                }
+            }
+
+            if ($targetStatus === TaskStatus::DONE) {
+                $task->completed_at = $task->completed_at ?? now();
+            }
+
+            $task->status = $targetStatus;
+            $task->save();
+
+            if ($oldStatus !== $targetStatus->value) {
+                TaskChangeLog::create([
+                    'task_id' => $task->id,
+                    'action_type' => 'STATUS_TRANSITION',
+                    'mom_reference_id' => null,
+                    'reason' => "Transisi status tugas dari {$oldStatus} ke {$targetStatus->value}.",
+                    'old_values' => ['status' => $oldStatus],
+                    'new_values' => [
+                        'status' => $targetStatus->value,
+                        'started_at' => $task->started_at?->toIso8601String(),
+                        'completed_at' => $task->completed_at?->toIso8601String(),
+                    ],
+                    'changed_by_id' => $resolvedActorId,
+                    'changed_by_name' => $resolvedActorName,
+                ]);
+            }
+
+            return $task->fresh(['approvals', 'pmChecklists']);
+        });
     }
 
     /**
      * Record a manual review/testing log for IN_REVIEW sub-stages and execute rework transition if rejected.
+     * Idempotent per (task_id, review_cycle, review_type, reviewer_id): duplicates return 409 DUPLICATE_REVIEW.
      */
     public function processReview(
         Task $task,
@@ -246,7 +279,8 @@ class TaskStateMachineService
         ReviewResult $result,
         string $reviewerId,
         string $reviewerName,
-        ?string $notes = null
+        ?string $notes = null,
+        ?int $reviewCycle = null
     ): TaskReviewLog {
         if (in_array($task->status, [TaskStatus::DONE, TaskStatus::CANCELLED], true)) {
             throw ValidationException::withMessages([
@@ -298,31 +332,89 @@ class TaskStateMachineService
             }
         }
 
-        $log = TaskReviewLog::create([
-            'task_id' => $task->id,
-            'review_type' => $reviewType,
-            'result' => $result,
-            'reviewer_id' => $reviewerId,
-            'reviewer_name' => $reviewerName,
-            'notes' => $notes ?? '',
-        ]);
+        // Derive current review cycle (1 + total prior REJECTED reviews on this task)
+        $currentCycle = $reviewCycle ?? (1 + TaskReviewLog::where('task_id', $task->id)
+            ->where('result', ReviewResult::REJECTED->value)
+            ->count());
 
-        if ($result === ReviewResult::REJECTED) {
-            // Rework loop: revert to IN_PROGRESS, mark is_rework=true, reset PM verification
-            $task->update([
-                'status' => TaskStatus::IN_PROGRESS,
-                'is_rework' => true,
-                'is_pm_verified' => false,
-                'pm_verified_at' => null,
-                'pm_verified_by' => null,
-            ]);
+        // AU-06 Idempotency guard: prevent duplicate log for (task_id, review_cycle, review_type, reviewer_id)
+        $existingDuplicate = TaskReviewLog::where('task_id', $task->id)
+            ->where('review_cycle', $currentCycle)
+            ->where('review_type', $reviewType->value)
+            ->where('reviewer_id', $reviewerId)
+            ->first();
+
+        if ($existingDuplicate !== null) {
+            throw new HttpResponseException(response()->json([
+                'status' => 'error',
+                'code' => 'DUPLICATE_REVIEW',
+                'message' => "Peninjauan {$reviewType->value} pada siklus ke-{$currentCycle} oleh pemeriksa ini sudah tercatat.",
+                'data' => [
+                    'existingLog' => $existingDuplicate,
+                ],
+            ], 409));
         }
 
-        return $log;
+        try {
+            return DB::transaction(function () use ($task, $currentCycle, $reviewType, $result, $reviewerId, $reviewerName, $notes) {
+                $oldStatus = $task->status?->value;
+                $oldRework = (bool) $task->is_rework;
+
+                $log = TaskReviewLog::create([
+                    'task_id' => $task->id,
+                    'review_cycle' => $currentCycle,
+                    'review_type' => $reviewType,
+                    'result' => $result,
+                    'reviewer_id' => $reviewerId,
+                    'reviewer_name' => $reviewerName,
+                    'notes' => $notes ?? '',
+                ]);
+
+                if ($result === ReviewResult::REJECTED) {
+                    // Rework loop: revert to IN_PROGRESS, mark is_rework=true, reset PM verification
+                    $task->update([
+                        'status' => TaskStatus::IN_PROGRESS,
+                        'is_rework' => true,
+                        'is_pm_verified' => false,
+                        'pm_verified_at' => null,
+                        'pm_verified_by' => null,
+                    ]);
+
+                    TaskChangeLog::create([
+                        'task_id' => $task->id,
+                        'action_type' => 'STATUS_TRANSITION',
+                        'mom_reference_id' => null,
+                        'reason' => "Rework ({$reviewType->value} ditolak): " . trim((string) $notes),
+                        'old_values' => [
+                            'status' => $oldStatus,
+                            'is_rework' => $oldRework,
+                        ],
+                        'new_values' => [
+                            'status' => TaskStatus::IN_PROGRESS->value,
+                            'is_rework' => true,
+                        ],
+                        'changed_by_id' => $reviewerId,
+                        'changed_by_name' => $reviewerName,
+                    ]);
+                }
+
+                return $log;
+            });
+        } catch (QueryException $e) {
+            $sqlState = (string) ($e->errorInfo[0] ?? $e->getCode());
+            if ($sqlState === '23000' || $sqlState === '23505' || str_contains(strtolower($e->getMessage()), 'unique')) {
+                throw new HttpResponseException(response()->json([
+                    'status' => 'error',
+                    'code' => 'DUPLICATE_REVIEW',
+                    'message' => "Peninjauan {$reviewType->value} pada siklus ke-{$currentCycle} oleh pemeriksa ini sudah tercatat.",
+                ], 409));
+            }
+            throw $e;
+        }
     }
 
     /**
-     * PM Checklist Verification (3 sub-items).
+     * PM Checklist Verification (3 sub-items, mandatory AND logic — DEC-06 / TC-03).
      */
     public function verifyPm(Task $task, string $pmId, string $pmName, ?array $checklistItems = null): Task
     {
@@ -332,41 +424,58 @@ class TaskStateMachineService
             ]);
         }
 
-        $this->initiatePmChecklists($task);
+        if (!is_array($checklistItems) || empty($checklistItems)) {
+            throw new HttpResponseException(response()->json([
+                'status' => 'error',
+                'code' => 'PM_VERIFICATION_REQUIRED',
+                'message' => 'Checklist verifikasi PM (3 sub-item) wajib diisi dan dicentang sebelum verifikasi dapat dilakukan.',
+                'errors' => [
+                    'checklist' => ['Checklist verifikasi PM wajib disertakan dan berisi 3 sub-item yang seluruhnya dicentang.'],
+                ],
+            ], 422));
+        }
 
-        if ($checklistItems !== null) {
-            foreach (array_keys(TaskPmChecklist::DEFAULT_ITEMS) as $key) {
-                $checked = $checklistItems[$key] ?? null;
-                if ($checked === null && array_is_list($checklistItems)) {
-                    $found = collect($checklistItems)->firstWhere('item_key', $key);
-                    $checked = $found['is_checked'] ?? null;
-                }
-                if ($checked !== true) {
-                    throw ValidationException::withMessages([
+        foreach (array_keys(TaskPmChecklist::DEFAULT_ITEMS) as $key) {
+            $checked = $checklistItems[$key] ?? null;
+            if ($checked === null && array_is_list($checklistItems)) {
+                $found = collect($checklistItems)->firstWhere('item_key', $key);
+                $checked = $found['is_checked'] ?? null;
+            }
+            if ($checked !== true) {
+                throw new HttpResponseException(response()->json([
+                    'status' => 'error',
+                    'code' => 'PM_VERIFICATION_REQUIRED',
+                    'message' => "Semua 3 sub-item ceklis PM wajib dicentang (item {$key} belum terpenuhi).",
+                    'errors' => [
                         'checklist' => ["Semua 3 sub-item ceklis PM wajib dicentang (item {$key} belum terpenuhi)."],
-                    ]);
-                }
+                    ],
+                ], 422));
             }
         }
 
-        $now = now();
-        TaskPmChecklist::where('task_id', $task->id)->update([
-            'is_checked' => true,
-            'checked_by' => $pmName,
-            'checked_at' => $now,
-        ]);
+        return DB::transaction(function () use ($task, $pmName) {
+            $this->initiatePmChecklists($task);
 
-        $task->update([
-            'is_pm_verified' => true,
-            'pm_verified_at' => $now,
-            'pm_verified_by' => $pmName,
-        ]);
+            $now = now();
+            TaskPmChecklist::where('task_id', $task->id)->update([
+                'is_checked' => true,
+                'checked_by' => $pmName,
+                'checked_at' => $now,
+            ]);
 
-        return $task->fresh(['pmChecklists', 'approvals']);
+            $task->update([
+                'is_pm_verified' => true,
+                'pm_verified_at' => $now,
+                'pm_verified_by' => $pmName,
+            ]);
+
+            return $task->fresh(['pmChecklists', 'approvals']);
+        });
     }
 
     /**
      * TL Sign-off authorization.
+     * Atomically transitions task to DONE and records TaskChangeLog (AU-01).
      */
     public function signOffTl(Task $task, string $tlId, string $tlName): Task
     {
@@ -382,15 +491,38 @@ class TaskStateMachineService
             ]);
         }
 
-        $now = now();
-        $task->update([
-            'is_tl_signed' => true,
-            'tl_signed_at' => $now,
-            'tl_signed_by' => $tlName,
-            'status' => TaskStatus::DONE,
-            'completed_at' => $task->completed_at ?? $now,
-        ]);
+        return DB::transaction(function () use ($task, $tlId, $tlName) {
+            $oldStatus = $task->status?->value;
+            $now = now();
+            $completedAt = $task->completed_at ?? $now;
 
-        return $task->fresh(['pmChecklists', 'approvals']);
+            $task->update([
+                'is_tl_signed' => true,
+                'tl_signed_at' => $now,
+                'tl_signed_by' => $tlName,
+                'status' => TaskStatus::DONE,
+                'completed_at' => $completedAt,
+            ]);
+
+            TaskChangeLog::create([
+                'task_id' => $task->id,
+                'action_type' => 'STATUS_TRANSITION',
+                'mom_reference_id' => null,
+                'reason' => "Otorisasi sign-off Technical Lead: transisi status dari {$oldStatus} ke DONE.",
+                'old_values' => [
+                    'status' => $oldStatus,
+                    'is_tl_signed' => false,
+                ],
+                'new_values' => [
+                    'status' => TaskStatus::DONE->value,
+                    'is_tl_signed' => true,
+                    'completed_at' => $completedAt->toIso8601String(),
+                ],
+                'changed_by_id' => $tlId,
+                'changed_by_name' => $tlName,
+            ]);
+
+            return $task->fresh(['pmChecklists', 'approvals', 'changeLogs']);
+        });
     }
 }

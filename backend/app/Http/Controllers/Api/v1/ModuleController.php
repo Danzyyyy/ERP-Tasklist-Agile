@@ -9,6 +9,7 @@ use App\Services\ExternalIntegrationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class ModuleController extends Controller
 {
@@ -145,7 +146,9 @@ class ModuleController extends Controller
 
         $payload = $refs['data'] ?? [];
         $baselineId = $payload['baselineId'] ?? null;
-        $baselineVersion = $payload['baselineVersion'] ?? null;
+        $baselineVersion = isset($payload['baselineVersion']) && is_numeric($payload['baselineVersion'])
+            ? (int) $payload['baselineVersion']
+            : null;
         $baselineItems = $payload['baselineItems'] ?? [];
 
         if (empty($baselineId) || !is_array($baselineItems) || count($baselineItems) === 0) {
@@ -156,39 +159,97 @@ class ModuleController extends Controller
             ], 422);
         }
 
-        $modules = DB::transaction(function () use ($projectId, $baselineId, $baselineItems) {
+        ['seeded' => $modules, 'orphaned' => $orphanedModules] = DB::transaction(function () use ($projectId, $baselineId, $baselineVersion, $baselineItems) {
             $seeded = [];
-            foreach ($baselineItems as $index => $item) {
+            $incomingItemIds = [];
+
+            foreach ($baselineItems as $item) {
                 $itemId = (string) ($item['baselineItemId'] ?? '');
                 $itemName = (string) ($item['name'] ?? '');
                 $itemType = strtoupper((string) ($item['type'] ?? 'SCOPE'));
+                $itemDescription = isset($item['description']) && trim((string) $item['description']) !== ''
+                    ? (string) $item['description']
+                    : "Seeded from E-3 Baseline #{$baselineId} ({$itemType})";
 
                 if ($itemId === '' || $itemName === '') {
                     continue;
                 }
 
-                $suffix = strtoupper(substr(str_replace('-', '', $itemId), -6));
-                $code = "BL-{$baselineId}-{$suffix}";
+                $incomingItemIds[] = $itemId;
 
-                $module = Module::updateOrCreate(
-                    [
-                        'project_id' => $projectId,
-                        'baseline_item_id' => $itemId,
-                    ],
-                    [
+                $existing = Module::where('project_id', $projectId)
+                    ->where('baseline_item_id', $itemId)
+                    ->first();
+
+                if ($existing) {
+                    $existing->update([
                         'baseline_id' => (string) $baselineId,
+                        'baseline_version' => $baselineVersion,
+                        'baseline_item_type' => $itemType,
+                        'name' => $itemName,
+                        'description' => $itemDescription,
+                    ]);
+                    $module = $existing->fresh();
+                } else {
+                    $suffix = strtoupper(substr(str_replace('-', '', $itemId), -6));
+                    $code = "BL-{$baselineId}-{$suffix}";
+
+                    $module = Module::create([
+                        'project_id' => $projectId,
+                        'baseline_id' => (string) $baselineId,
+                        'baseline_version' => $baselineVersion,
+                        'baseline_item_id' => $itemId,
                         'baseline_item_type' => $itemType,
                         'code' => $code,
                         'name' => $itemName,
-                        'description' => "Seeded from E-3 Baseline #{$baselineId} ({$itemType})",
-                    ]
-                );
+                        'description' => $itemDescription,
+                    ]);
+                }
 
                 $seeded[] = $module;
             }
 
-            return $seeded;
+            // Detect orphaned baseline-seeded modules whose baselineItemId was removed in the new revision.
+            // Never delete them or touch their tasks; report them for PM review.
+            $orphaned = Module::withCount('tasks')
+                ->where('project_id', $projectId)
+                ->whereNotNull('baseline_item_id')
+                ->whereNotIn('baseline_item_id', $incomingItemIds)
+                ->get()
+                ->map(fn (Module $orphan) => [
+                    'id' => $orphan->id,
+                    'code' => $orphan->code,
+                    'name' => $orphan->name,
+                    'baselineId' => $orphan->baseline_id,
+                    'baselineItemId' => $orphan->baseline_item_id,
+                    'baselineVersion' => $orphan->baseline_version,
+                    'lastBaselineVersion' => $orphan->baseline_version,
+                    'taskCount' => (int) ($orphan->tasks_count ?? 0),
+                ])
+                ->values()
+                ->all();
+
+            return [
+                'seeded' => $seeded,
+                'orphaned' => $orphaned,
+            ];
         });
+
+        if (count($orphanedModules) > 0) {
+            Log::warning('[E-3 Baseline Seed] Modul yatim terdeteksi setelah revisi baseline.', [
+                'projectId' => $projectId,
+                'baselineId' => (string) $baselineId,
+                'baselineVersion' => $baselineVersion,
+                'orphanedModules' => $orphanedModules,
+            ]);
+        }
+
+        $formattedModules = array_map(
+            fn (Module $m) => array_merge($m->toArray(), [
+                'baselineVersion' => $m->baseline_version,
+            ]),
+            $modules
+        );
 
         return response()->json([
             'status' => 'success',
@@ -197,8 +258,9 @@ class ModuleController extends Controller
                 'projectId' => $projectId,
                 'baselineId' => (string) $baselineId,
                 'baselineVersion' => $baselineVersion,
-                'seededCount' => count($modules),
-                'modules' => $modules,
+                'seededCount' => count($formattedModules),
+                'modules' => $formattedModules,
+                'orphanedModules' => $orphanedModules,
             ],
         ], 201);
     }

@@ -14,6 +14,7 @@ class Module extends Model
     protected $fillable = [
         'project_id',
         'baseline_id',
+        'baseline_version',
         'baseline_item_id',
         'baseline_item_type',
         'code',
@@ -23,6 +24,7 @@ class Module extends Model
     ];
 
     protected $casts = [
+        'baseline_version' => 'integer',
         'target_deadline' => 'datetime',
     ];
 

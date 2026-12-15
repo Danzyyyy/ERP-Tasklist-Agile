@@ -15,6 +15,7 @@ class TaskReviewLog extends Model
 
     protected $fillable = [
         'task_id',
+        'review_cycle',
         'review_type',
         'result',
         'reviewer_id',
@@ -23,6 +24,7 @@ class TaskReviewLog extends Model
     ];
 
     protected $casts = [
+        'review_cycle' => 'integer',
         'review_type' => ReviewType::class,
         'result' => ReviewResult::class,
     ];
