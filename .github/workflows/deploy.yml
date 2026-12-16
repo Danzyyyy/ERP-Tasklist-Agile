@@ -49,7 +49,7 @@ jobs:
 
             echo "=== Frontend: build ==="
             cd frontend
-            export VITE_API_BASE_URL=https://139-162-2-75.sslip.io/api/v1
+            export VITE_API_BASE_URL=/api/v1
             npm ci
             npm run build
             cd ..
@@ -62,7 +62,7 @@ jobs:
             echo "=== Verify ==="
             BACKEND_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/api/v1/tasks)
             echo "GET /api/v1/tasks tanpa token: $BACKEND_CODE (harus 401)"
-            FRONTEND_CODE=$(curl -s -o /dev/null -w "%{http_code}" https://139-162-2-75.sslip.io/)
+            FRONTEND_CODE=$(curl -s -o /dev/null -w "%{http_code}" https://e4.anaheim.my.id/)
             echo "GET / frontend: $FRONTEND_CODE (harus 200)"
 
             echo "=== Deployment finished successfully ==="
