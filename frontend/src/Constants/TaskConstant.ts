@@ -18,10 +18,9 @@ export const COMPLEXITY_BADGES = {
 } as const;
 
 export const TASK_STAGES = [
-  { id: "RELEASED", label: "Released Task", tone: "RELEASED", step: 1 },
-  { id: "DEVELOPMENT", label: "Development", tone: "DEVELOPMENT", step: 2 },
-  { id: "CODE_REVIEW", label: "Code Review", tone: "CODE_REVIEW", step: 3 },
-  { id: "TESTING", label: "QA Testing", tone: "TESTING", step: 4 },
-  { id: "DONE", label: "Definition of Done", tone: "DONE", step: 5 },
+  { id: "TODO", label: "TODO", tone: "TODO", step: 1 },
+  { id: "IN_PROGRESS", label: "IN_PROGRESS", tone: "IN_PROGRESS", step: 2 },
+  { id: "IN_REVIEW", label: "IN_REVIEW", tone: "IN_REVIEW", step: 3 },
+  { id: "DONE", label: "DONE", tone: "DONE", step: 4 },
 ] as const;
 

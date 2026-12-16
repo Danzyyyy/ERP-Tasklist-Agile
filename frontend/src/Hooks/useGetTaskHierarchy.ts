@@ -6,7 +6,7 @@ import { DEFAULT_PROJECT_ID } from "@/Constants/CommonConstant";
 import { useProject } from "@/Contexts/ProjectContext";
 
 export const useGetTaskHierarchy = (projectId?: string) => {
-  const { activeProjectId } = useProject();
+  const { activeProjectId, isLoadingProjects } = useProject();
   const effectiveProjectId = projectId || activeProjectId || DEFAULT_PROJECT_ID;
 
   return useQuery({
@@ -15,6 +15,7 @@ export const useGetTaskHierarchy = (projectId?: string) => {
       const response = await TaskService.getHierarchy(effectiveProjectId);
       return response.data || [];
     },
+    enabled: !isLoadingProjects && Boolean(effectiveProjectId),
     staleTime: 1000 * 30,
   });
 };

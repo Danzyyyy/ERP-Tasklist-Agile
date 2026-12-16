@@ -91,13 +91,13 @@ export const SprintSummaryCard = memo<SprintSummaryCardProps>(
             <span className="text-base font-extrabold text-status-dev-text font-mono mr-1.5">
               {String(stageStats.IN_PROGRESS).padStart(2, "0")}
             </span>
-            <span className="text-muted-foreground font-medium">Dikerjakan</span>
+            <span className="text-muted-foreground font-medium">IN_PROGRESS</span>
           </div>
           <div>
             <span className="text-base font-extrabold text-warning-subtle-foreground font-mono mr-1.5">
               {String(stageStats.IN_REVIEW + stageStats.TODO).padStart(2, "0")}
             </span>
-            <span className="text-muted-foreground font-medium">Ditinjau &amp; TODO</span>
+            <span className="text-muted-foreground font-medium">IN_REVIEW &amp; TODO</span>
           </div>
         </div>
       </Card>

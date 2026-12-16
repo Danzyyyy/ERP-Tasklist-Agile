@@ -5,7 +5,7 @@ import { Badge } from "@/Components/Elements/Badge";
 import { Button } from "@/Components/Elements/Button";
 import { Card } from "@/Components/Elements/Card";
 import { Skeleton } from "@/Components/Elements/Skeleton";
-import { getInitials, getAvatarTone, getReleaseState, getTaskStatusLabel, isTaskRework } from "@/Utils/taskUtils";
+import { getInitials, getAvatarTone, getReleaseState, getReleaseStateLabel, getTaskStatusLabel, isTaskRework } from "@/Utils/taskUtils";
 import { cn } from "@/Utils/cn";
 import type { PriorityTaskItem } from "../Hooks/useDashboardMetrics";
 
@@ -40,9 +40,7 @@ export const PriorityTasksCard = memo<PriorityTasksCardProps>(({ tasks, activeCo
           const releaseState = getReleaseState(t);
           const stageText =
             t.status === "TODO"
-              ? releaseState === "RELEASED"
-                ? "Siap dikerjakan →"
-                : "Disusun (Approval)"
+              ? `TODO · ${getReleaseStateLabel(releaseState)}`
               : getTaskStatusLabel(t.status, isTaskRework(t));
 
           return (

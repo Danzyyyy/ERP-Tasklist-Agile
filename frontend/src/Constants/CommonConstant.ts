@@ -20,9 +20,9 @@ export const TASK_TYPE_OPTIONS = [
 
 export const TASK_STATUS_OPTIONS = [
   { value: "ALL", label: "Semua Status" },
-  { value: "TODO", label: "Belum Dikerjakan (TODO)" },
-  { value: "IN_PROGRESS", label: "Dikerjakan (IN_PROGRESS)" },
-  { value: "IN_REVIEW", label: "Ditinjau (IN_REVIEW)" },
-  { value: "DONE", label: "Selesai (DONE)" },
-  { value: "CANCELLED", label: "Dibatalkan (CANCELLED)" },
+  { value: "TODO", label: "TODO" },
+  { value: "IN_PROGRESS", label: "IN_PROGRESS" },
+  { value: "IN_REVIEW", label: "IN_REVIEW" },
+  { value: "DONE", label: "DONE" },
+  { value: "CANCELLED", label: "CANCELLED" },
 ] as const;

@@ -1,5 +1,5 @@
 // src/Contexts/ProjectContext.tsx
-import React, { createContext, useContext, useCallback, useMemo, useState } from "react";
+import React, { createContext, useContext, useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import ProjectService from "@/Services/ProjectService";
 import { PROJECT_QUERY_KEYS } from "@/Constants/ProjectConstant";
@@ -36,38 +36,61 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return localStorage.getItem(STORAGE_KEY) || DEFAULT_PROJECT_ID;
   });
 
-  // Fetch all projects for switcher
+  // Fetch only REGISTERED projects for switcher
   const {
     data: projectsData,
     isLoading: isLoadingProjects,
     error: projectsError,
     refetch: refetchProjectsQuery,
   } = useQuery({
-    queryKey: PROJECT_QUERY_KEYS.list({ status: "ALL" }),
+    queryKey: PROJECT_QUERY_KEYS.list({ status: "REGISTERED" }),
     queryFn: async () => {
-      const res = await ProjectService.getAll({ status: "ALL" });
-      return res.data || [];
+      const res = await ProjectService.getAll({ status: "REGISTERED" });
+      return (res.data || []).filter((p) => p.status === "REGISTERED");
     },
     enabled: isAuthenticated,
     staleTime: 5 * 60 * 1000,
   });
 
-  const projects = projectsData || [];
+  const projects = useMemo(() => projectsData || [], [projectsData]);
+
+  // If stored project ID is not in REGISTERED list, resolve immediately to the first REGISTERED project
+  const resolvedActiveProjectId = useMemo(() => {
+    if (projects.length > 0 && !projects.some((p) => p.projectId === activeProjectId)) {
+      return projects[0].projectId;
+    }
+    return activeProjectId;
+  }, [projects, activeProjectId]);
+
+  // Persist automatic fallback to state and localStorage when stored project is invalid/non-REGISTERED
+  useEffect(() => {
+    if (!isAuthenticated || isLoadingProjects || projects.length === 0) return;
+    const isValidStoredProject = projects.some((p) => p.projectId === activeProjectId);
+    if (!isValidStoredProject) {
+      const fallbackProjectId = projects[0].projectId;
+      setActiveProjectIdState(fallbackProjectId);
+      localStorage.setItem(STORAGE_KEY, fallbackProjectId);
+      queryClient.invalidateQueries({ queryKey: TASK_QUERY_KEYS.all });
+      queryClient.invalidateQueries({ queryKey: MODULE_QUERY_KEYS.all });
+      queryClient.invalidateQueries({ queryKey: PROGRESS_QUERY_KEYS.all });
+      queryClient.invalidateQueries({ queryKey: PROJECT_QUERY_KEYS.all });
+    }
+  }, [isAuthenticated, isLoadingProjects, projects, activeProjectId, queryClient]);
 
   // Active project object
   const activeProject = useMemo(() => {
-    return projects.find((p) => p.projectId === activeProjectId) || null;
-  }, [projects, activeProjectId]);
+    return projects.find((p) => p.projectId === resolvedActiveProjectId) || null;
+  }, [projects, resolvedActiveProjectId]);
 
-  // Fetch guard for active project (let errors propagate cleanly instead of fabricating allowed: true)
+  // Fetch guard for active project only after REGISTERED project list is resolved
   const {
     data: guardData,
     error: guardError,
     refetch: refetchGuardQuery,
   } = useQuery({
-    queryKey: PROJECT_QUERY_KEYS.guard(activeProjectId),
-    queryFn: async () => ProjectService.getGuard(activeProjectId),
-    enabled: isAuthenticated && Boolean(activeProjectId),
+    queryKey: PROJECT_QUERY_KEYS.guard(resolvedActiveProjectId),
+    queryFn: async () => ProjectService.getGuard(resolvedActiveProjectId),
+    enabled: isAuthenticated && !isLoadingProjects && Boolean(resolvedActiveProjectId),
   });
 
   const guard = guardData || null;
@@ -96,7 +119,7 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const value = useMemo<ProjectContextType>(
     () => ({
-      activeProjectId,
+      activeProjectId: resolvedActiveProjectId,
       activeProject,
       projects,
       isLoadingProjects,
@@ -109,7 +132,7 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
       refetchGuard,
     }),
     [
-      activeProjectId,
+      resolvedActiveProjectId,
       activeProject,
       projects,
       isLoadingProjects,

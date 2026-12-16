@@ -7,7 +7,7 @@ import { useProject } from "@/Contexts/ProjectContext";
 import type { TaskQueryParams, Task } from "@/Types/task";
 
 export const useGetTaskList = (params: TaskQueryParams = {}) => {
-  const { activeProjectId } = useProject();
+  const { activeProjectId, isLoadingProjects } = useProject();
 
   return useQuery({
     queryKey: [...TASK_QUERY_KEYS.list(params), activeProjectId],
@@ -23,6 +23,7 @@ export const useGetTaskList = (params: TaskQueryParams = {}) => {
         return activeProjectId === DEFAULT_PROJECT_ID;
       });
     },
+    enabled: !isLoadingProjects && Boolean(activeProjectId),
     staleTime: 1000 * 30,
   });
 };

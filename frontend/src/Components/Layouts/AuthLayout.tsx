@@ -4,9 +4,9 @@ import { Outlet } from "react-router-dom";
 
 const AGILE_STAGE_BARS = [
   { label: "TODO", heightClass: "h-7", barClass: "bg-[#4338CA]", active: false },
-  { label: "DIKERJAKAN", heightClass: "h-11", barClass: "bg-[#4F46E5]", active: false },
-  { label: "DITINJAU", heightClass: "h-14", barClass: "bg-[#818CF8]", active: true },
-  { label: "SELESAI", heightClass: "h-10", barClass: "bg-[#4F46E5]", active: false },
+  { label: "IN_PROGRESS", heightClass: "h-11", barClass: "bg-[#4F46E5]", active: false },
+  { label: "IN_REVIEW", heightClass: "h-14", barClass: "bg-[#818CF8]", active: true },
+  { label: "DONE", heightClass: "h-10", barClass: "bg-[#4F46E5]", active: false },
 ] as const;
 
 export const AuthLayout = memo(() => {

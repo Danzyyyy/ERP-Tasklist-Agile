@@ -18,7 +18,7 @@ export const DEFAULT_DELIVERABLE_METRICS: DeliverableProgress = {
 };
 
 export const useGetDeliverableProgress = (projectId?: string) => {
-  const { activeProjectId } = useProject();
+  const { activeProjectId, isLoadingProjects } = useProject();
   const effectiveProjectId = projectId || activeProjectId || DEFAULT_PROJECT_ID;
 
   return useQuery({
@@ -27,6 +27,7 @@ export const useGetDeliverableProgress = (projectId?: string) => {
       const res = await ProgressService.getDeliverableProgress(effectiveProjectId);
       return res.data || { ...DEFAULT_DELIVERABLE_METRICS, projectId: effectiveProjectId };
     },
+    enabled: !isLoadingProjects && Boolean(effectiveProjectId),
     placeholderData: { ...DEFAULT_DELIVERABLE_METRICS, projectId: effectiveProjectId },
   });
 };
