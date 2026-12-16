@@ -43,7 +43,7 @@ import {
   isExecutorRole,
   isTaskRework,
 } from "@/Utils/taskUtils";
-import { Check, CheckCircle2, AlertTriangle, RotateCcw, ShieldCheck, UserCheck, ArrowRight, Lock, RefreshCw, Link2, Trash2, Plus, FileEdit } from "lucide-react";
+import { Check, AlertTriangle, RotateCcw, ShieldCheck, UserCheck, ArrowRight, Lock, RefreshCw, Link2, Trash2, Plus, FileEdit } from "lucide-react";
 import { toast } from "sonner";
 
 export interface TaskDetailModalProps {
@@ -132,37 +132,37 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task: initialTask, 
       case "TODO":
         return releaseState === "RELEASED"
           ? {
-              title: "Penugasan & Mulai Pengerjaan (TODO · Siap)",
-              desc: "Tugas telah lolos Dual-Approval TL & PM. Tentukan pelaksana (PIC) untuk mulai Dikerjakan.",
+              title: "Penugasan & Mulai Pengerjaan (TODO · RELEASED)",
+              desc: "Tugas telah lolos Dual-Approval TL & PM. Tentukan pelaksana (PIC) untuk mulai IN_PROGRESS.",
               tone: "indigo",
             }
           : {
-              title: "Persetujuan Rilis Tugas (Dual-Approval Gate)",
-              desc: "Tugas pada fase Disusun memerlukan persetujuan terpisah dari TL & PM sebelum dapat dikerjakan.",
+              title: `Persetujuan Rilis Tugas (TODO · ${releaseState})`,
+              desc: "Tugas pada fase DRAFT memerlukan persetujuan terpisah dari TL & PM sebelum masuk fase RELEASED.",
               tone: "slate",
             };
       case "IN_PROGRESS":
         return {
-          title: isRework ? "Perbaikan Revisi Tugas (Rework Dikerjakan)" : "Eksekusi Pengerjaan Tugas (Dikerjakan)",
-          desc: isRework ? "Tugas dikembalikan dari tahap Ditinjau. Perbaiki temuan sebelum mengajukan peninjauan ulang." : "Tugas sedang dalam proses pengerjaan oleh pelaksana terkait.",
+          title: isRework ? "Perbaikan Revisi Tugas (IN_PROGRESS · REWORK)" : "Eksekusi Pengerjaan Tugas (IN_PROGRESS)",
+          desc: isRework ? "Tugas dikembalikan dari tahap IN_REVIEW. Perbaiki temuan sebelum mengajukan peninjauan ulang." : "Tugas sedang dalam proses pengerjaan oleh pelaksana terkait.",
           tone: isRework ? "amber" : "blue",
         };
       case "IN_REVIEW":
         return {
-          title: "Peninjauan Kualitas & Two-Gate DoD (Ditinjau)",
+          title: "Peninjauan Kualitas & Two-Gate DoD (IN_REVIEW)",
           desc: "Selesaikan sub-tahap pemeriksaan sesuai taskType, ceklis PM (3 item), dan otorisasi akhir TL.",
           tone: "purple",
         };
       case "CANCELLED":
         return {
-          title: "Tugas Dibatalkan (Cancelled)",
+          title: "Tugas Dibatalkan (CANCELLED)",
           desc: "Tugas ini telah dibatalkan berdasarkan MoM perubahan aktif dan dikeluarkan dari kalkulasi progres.",
           tone: "slate",
         };
       case "DONE":
       default:
         return {
-          title: "Tugas Selesai & Disahkan (Definition of Done)",
+          title: "Tugas Selesai & Disahkan (DONE)",
           desc: "Tugas telah memenuhi kriteria Definition of Done dan terkunci permanen (Terminal State).",
           tone: "emerald",
         };
@@ -556,7 +556,7 @@ export const TaskDetailModal = memo<TaskDetailModalProps>(({ task: initialTask, 
                 <p className="font-semibold text-foreground">Pelaksana Aktif (PIC)</p>
                 <p className="text-muted-foreground mt-0.5">{task.assigneeName || "Belum Ditugaskan"}</p>
               </div>
-              <Badge variant="IN_PROGRESS">DIKERJAKAN</Badge>
+              <Badge variant="IN_PROGRESS">IN_PROGRESS</Badge>
             </Card>
           </div>
         )}

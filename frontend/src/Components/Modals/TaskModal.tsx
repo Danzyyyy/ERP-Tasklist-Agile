@@ -56,7 +56,7 @@ export const TaskModal = memo<TaskModalProps>(({ isOpen, onClose, defaultModuleI
       onClose={onClose}
       maxWidth="4xl"
       title="Form Input Tugas Proyek"
-      description="Lengkapi rincian tugas, tipe tugas, estimasi jam kerja (min 0,5 jam), dan target tenggat H-1. Tugas baru disimpan pada status TODO fase Disusun."
+      description="Lengkapi rincian tugas, tipe tugas, estimasi jam kerja (min 0,5 jam), dan target tenggat H-1. Tugas baru disimpan pada status TODO (fase DRAFT)."
       footer={
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 w-full pt-2">
           {Object.keys(errors).length > 0 && (
@@ -80,7 +80,7 @@ export const TaskModal = memo<TaskModalProps>(({ isOpen, onClose, defaultModuleI
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-semibold text-primary">Rincian Tugas Baru</span>
           <span className="text-[11px] text-muted-foreground font-mono">
-            Status awal: <b>TODO (Fase Disusun)</b>
+            Status awal: <b>TODO (DRAFT)</b>
           </span>
         </div>
 
@@ -380,7 +380,7 @@ export const TaskModal = memo<TaskModalProps>(({ isOpen, onClose, defaultModuleI
             <div className="p-3 rounded-lg bg-primary-subtle text-primary-subtle-foreground border border-primary-subtle-border flex items-start gap-2.5 text-xs">
               <Info className="size-4 text-primary shrink-0 mt-0.5" />
               <p className="leading-relaxed text-[11px]">
-                <b>TODO (FASE DISUSUN)</b> · Tugas menunggu persetujuan <b>Technical Lead &amp; Project Manager</b> sebelum masuk fase <b>Siap (Released)</b> dan dapat ditarik ke pengerjaan.
+                <b>TODO (DRAFT)</b> · Tugas menunggu persetujuan <b>Technical Lead &amp; Project Manager</b> sebelum masuk fase <b>RELEASED</b> dan dapat ditarik ke <b>IN_PROGRESS</b>.
               </p>
             </div>
           </div>

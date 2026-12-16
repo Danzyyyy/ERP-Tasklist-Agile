@@ -55,8 +55,8 @@ export const TaskTreeTable = memo<TaskTreeTableProps>(
     const footerContent = (
       <>
         <span className="text-muted-foreground font-medium">
-          {totalTasksCount} tugas ditampilkan · {draftTasks.length} Disusun (menunggu persetujuan) ·{" "}
-          {doneTasksCount} Selesai (Terkunci)
+          {totalTasksCount} tugas ditampilkan · {draftTasks.length} DRAFT (menunggu persetujuan) ·{" "}
+          {doneTasksCount} DONE (Terkunci)
         </span>
 
         <div className="flex items-center gap-2">

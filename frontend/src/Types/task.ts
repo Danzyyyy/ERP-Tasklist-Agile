@@ -285,6 +285,8 @@ export interface ExecutionReadiness {
   projectId: string;
   kickoffId?: string | null;
   momId?: string | null;
+  baselineId?: string | null;
+  baselineVersion?: number | null;
   status: string;
   completedAt?: string | null;
   readyForExecution: boolean;

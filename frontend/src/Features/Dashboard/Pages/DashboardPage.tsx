@@ -186,6 +186,8 @@ export const DashboardPage: React.FC = () => {
           activeProjectClient={activeProject?.clientName || "PT. Anaheim Nimbus Universal"}
           momStatusText={readiness?.momId ? "Dokumen MoM Disahkan" : "MoM Terverifikasi"}
           kickoffIdText={`ID: ${readiness?.kickoffId ? readiness.kickoffId.slice(0, 18) + "..." : "Terjadwal"}`}
+          baselineVersion={readiness?.baselineVersion}
+          baselineId={readiness?.baselineId}
           projectStatus={activeProject?.status || "REGISTERED"}
         />
       </div>

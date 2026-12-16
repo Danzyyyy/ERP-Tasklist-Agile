@@ -166,7 +166,7 @@ export function useDashboardMetrics(tasks: Task[], progressPercentage = 0) {
       list.push({
         id: `done-${t.id}`,
         title: `${t.title} disahkan`,
-        subtitle: `${t.tlSignedBy || "Technical Lead"} · Selesai`,
+        subtitle: `${t.tlSignedBy || "Technical Lead"} · DONE`,
         tone: "success",
       });
     });
@@ -176,7 +176,7 @@ export function useDashboardMetrics(tasks: Task[], progressPercentage = 0) {
       list.push({
         id: `review-${t.id}`,
         title: `${t.title} dalam peninjauan`,
-        subtitle: `${t.assigneeName || "Tim"} · Ditinjau`,
+        subtitle: `${t.assigneeName || "Tim"} · IN_REVIEW`,
         tone: "purple",
       });
     });
@@ -186,7 +186,7 @@ export function useDashboardMetrics(tasks: Task[], progressPercentage = 0) {
       list.push({
         id: `dev-${t.id}`,
         title: `${t.title} sedang dikerjakan`,
-        subtitle: `${t.assigneeName || "Pelaksana"} · Dikerjakan`,
+        subtitle: `${t.assigneeName || "Pelaksana"} · IN_PROGRESS`,
         tone: "primary",
       });
     });

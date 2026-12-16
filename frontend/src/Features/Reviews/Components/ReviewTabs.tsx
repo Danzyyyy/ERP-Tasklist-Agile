@@ -38,7 +38,7 @@ export const ReviewTabs = memo<ReviewTabsProps>(({ activeTab, tabCounts, onTabCh
         </TabsTrigger>
 
         <TabsTrigger value="STAGE_1" tone="primary">
-          <span>Sub-Tahap 1 (Review/Hasil)</span>
+          <span>Stage 1 (CODE_REVIEW / RESULT_REVIEW)</span>
           <span
             className={cn(
               "px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold",
@@ -52,7 +52,7 @@ export const ReviewTabs = memo<ReviewTabsProps>(({ activeTab, tabCounts, onTabCh
         </TabsTrigger>
 
         <TabsTrigger value="STAGE_2" tone="accent">
-          <span>Sub-Tahap 2 (QA/Penerimaan)</span>
+          <span>Stage 2 (QA_TESTING / ACCEPTANCE_REVIEW)</span>
           <span
             className={cn(
               "px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold",

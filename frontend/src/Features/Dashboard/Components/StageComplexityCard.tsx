@@ -35,7 +35,7 @@ export const StageComplexityCard = memo<StageComplexityCardProps>(
           <div className="p-2.5 rounded-xl border border-border bg-muted/50 text-center">
             <span className="text-[11px] font-mono font-bold text-muted-foreground">TODO</span>
             <p className="text-lg font-black text-foreground mt-0.5">{stageStats.TODO}</p>
-            <span className="text-[10px] text-muted-foreground">Belum Dikerjakan</span>
+            <span className="text-[10px] text-muted-foreground">DRAFT / RELEASED</span>
           </div>
 
           <div className="p-2.5 rounded-xl border border-primary-subtle-border bg-status-dev-bg text-center">
@@ -43,7 +43,7 @@ export const StageComplexityCard = memo<StageComplexityCardProps>(
               IN_PROGRESS
             </span>
             <p className="text-lg font-black text-foreground mt-0.5">{stageStats.IN_PROGRESS}</p>
-            <span className="text-[10px] text-muted-foreground">Dikerjakan</span>
+            <span className="text-[10px] text-muted-foreground">Active Work</span>
           </div>
 
           <div className="p-2.5 rounded-xl border border-purple-subtle-border bg-status-review-bg text-center">
@@ -51,13 +51,13 @@ export const StageComplexityCard = memo<StageComplexityCardProps>(
               IN_REVIEW
             </span>
             <p className="text-lg font-black text-foreground mt-0.5">{stageStats.IN_REVIEW}</p>
-            <span className="text-[10px] text-muted-foreground">Ditinjau</span>
+            <span className="text-[10px] text-muted-foreground">Review &amp; DoD</span>
           </div>
 
           <div className="p-2.5 rounded-xl border border-success-subtle-border bg-status-done-bg text-center">
             <span className="text-[11px] font-mono font-bold text-status-done-text">DONE</span>
             <p className="text-lg font-black text-foreground mt-0.5">{stageStats.DONE}</p>
-            <span className="text-[10px] text-muted-foreground">Selesai</span>
+            <span className="text-[10px] text-muted-foreground">Completed</span>
           </div>
 
           <div className="p-2.5 rounded-xl border border-destructive-subtle-border bg-destructive-subtle/40 text-center">
@@ -65,7 +65,7 @@ export const StageComplexityCard = memo<StageComplexityCardProps>(
               CANCELLED
             </span>
             <p className="text-lg font-black text-foreground mt-0.5">{stageStats.CANCELLED}</p>
-            <span className="text-[10px] text-muted-foreground">Dibatalkan</span>
+            <span className="text-[10px] text-muted-foreground">De-scoped</span>
           </div>
         </div>
 

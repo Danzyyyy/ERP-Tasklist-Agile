@@ -14,27 +14,27 @@ export interface StageDistributionCardProps {
 const STAGE_ITEMS = [
   {
     status: "TODO",
-    label: "Belum Dikerjakan (TODO)",
+    label: "TODO",
     color: "bg-muted-foreground/60",
   },
   {
     status: "IN_PROGRESS",
-    label: "Dikerjakan (IN_PROGRESS)",
+    label: "IN_PROGRESS",
     color: "bg-primary",
   },
   {
     status: "IN_REVIEW",
-    label: "Ditinjau (IN_REVIEW)",
+    label: "IN_REVIEW",
     color: "bg-purple-subtle-foreground",
   },
   {
     status: "DONE",
-    label: "Selesai (DONE)",
+    label: "DONE",
     color: "bg-success",
   },
   {
     status: "CANCELLED",
-    label: "Dibatalkan (CANCELLED)",
+    label: "CANCELLED",
     color: "bg-destructive",
   },
 ] as const;

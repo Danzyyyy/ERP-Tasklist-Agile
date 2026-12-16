@@ -80,38 +80,38 @@ export function getReleaseState(task?: Task | null): ReleaseState {
 export function getReleaseStateLabel(state: ReleaseState): string {
   switch (state) {
     case "RELEASED":
-      return "Siap";
+      return "RELEASED";
     case "REJECTED":
-      return "Ditolak";
+      return "REJECTED";
     case "DRAFT":
     default:
-      return "Disusun";
+      return "DRAFT";
   }
 }
 
 export function getTaskStatusLabel(status: TaskStatus, isRework?: boolean): string {
-  if (status === "IN_PROGRESS" && isRework) return "Dikerjakan · Rework";
+  if (status === "IN_PROGRESS" && isRework) return "IN_PROGRESS · REWORK";
   switch (status) {
     case "TODO":
-      return "Belum Dikerjakan";
+      return "TODO";
     case "IN_PROGRESS":
-      return "Dikerjakan";
+      return "IN_PROGRESS";
     case "IN_REVIEW":
-      return "Ditinjau";
+      return "IN_REVIEW";
     case "DONE":
-      return "Selesai";
+      return "DONE";
     case "CANCELLED":
-      return "Dibatalkan";
+      return "CANCELLED";
     default:
       return status;
   }
 }
 
 export const REVIEW_TYPE_LABELS: Record<ReviewType, string> = {
-  CODE_REVIEW: "Code Review (Pemeriksaan Kode)",
-  QA_TESTING: "QA Testing (Pengujian Skenario & QA)",
-  RESULT_REVIEW: "Result Review (Peninjauan Hasil Deliverable)",
-  ACCEPTANCE_REVIEW: "Acceptance Review (Uji Penerimaan Akhir)",
+  CODE_REVIEW: "CODE_REVIEW",
+  QA_TESTING: "QA_TESTING",
+  RESULT_REVIEW: "RESULT_REVIEW",
+  ACCEPTANCE_REVIEW: "ACCEPTANCE_REVIEW",
 };
 
 export function getReviewTypeLabel(reviewType: ReviewType): string {

@@ -73,12 +73,12 @@ export const ReviewTaskCard = memo<ReviewTaskCardProps>(
             {/* Sub-stages & DoD indicators */}
             <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
               <Badge variant={stageProgress.stage1Passed ? "APPROVED" : "PENDING"} size="xs">
-                1. {getReviewTypeLabel(stageProgress.stages[0]).split(" ")[0]}:{" "}
-                {stageProgress.stage1Passed ? "Lolos" : "Menunggu"}
+                1. {getReviewTypeLabel(stageProgress.stages[0])}:{" "}
+                {stageProgress.stage1Passed ? "PASSED" : "PENDING"}
               </Badge>
               <Badge variant={stageProgress.stage2Passed ? "APPROVED" : "PENDING"} size="xs">
-                2. {stageProgress.stages[1]}:{" "}
-                {stageProgress.stage2Passed ? "Lolos" : "Menunggu"}
+                2. {getReviewTypeLabel(stageProgress.stages[1])}:{" "}
+                {stageProgress.stage2Passed ? "PASSED" : "PENDING"}
               </Badge>
               <span
                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-medium ${

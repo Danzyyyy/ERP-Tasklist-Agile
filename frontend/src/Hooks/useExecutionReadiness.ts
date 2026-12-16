@@ -7,7 +7,7 @@ import { useProject } from "@/Contexts/ProjectContext";
 import type { ExecutionReadiness } from "@/Types/task";
 
 export const useExecutionReadiness = (projectId?: string) => {
-  const { activeProjectId } = useProject();
+  const { activeProjectId, isLoadingProjects } = useProject();
   const effectiveProjectId = projectId || activeProjectId || DEFAULT_PROJECT_ID;
 
   return useQuery({
@@ -16,7 +16,12 @@ export const useExecutionReadiness = (projectId?: string) => {
       const res = await ProjectService.getExecutionReadiness(effectiveProjectId);
       return res.data ?? null;
     },
-    enabled: Boolean(effectiveProjectId),
+    enabled: !isLoadingProjects && Boolean(effectiveProjectId),
+    retry: (failureCount, error) => {
+      const status = (error as { status?: number } | null)?.status;
+      if (status === 401 || status === 403 || status === 404) return false;
+      return failureCount < 1;
+    },
   });
 };
 

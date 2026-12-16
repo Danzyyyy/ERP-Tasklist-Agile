@@ -7,7 +7,7 @@ import { useProject } from "@/Contexts/ProjectContext";
 import type { ModuleQueryParams } from "@/Types/task";
 
 export const useGetModuleList = (params?: ModuleQueryParams) => {
-  const { activeProjectId } = useProject();
+  const { activeProjectId, isLoadingProjects } = useProject();
   const effectiveProjectId = params?.project_id || activeProjectId || DEFAULT_PROJECT_ID;
   const effectiveParams: ModuleQueryParams = { ...params, project_id: effectiveProjectId };
 
@@ -17,6 +17,7 @@ export const useGetModuleList = (params?: ModuleQueryParams) => {
       const res = await ModuleService.getAll(effectiveParams);
       return res.data || [];
     },
+    enabled: !isLoadingProjects && Boolean(effectiveProjectId),
   });
 };
 

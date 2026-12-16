@@ -24,7 +24,7 @@ import { CalendarRange, Plus, RefreshCw } from "lucide-react";
 export const KanbanPage: React.FC = () => {
   useDocumentTitle(
     "Agile Board",
-    "Papan tugas interaktif 4 tahap eksekusi sprint (Belum Dikerjakan, Dikerjakan, Ditinjau, Selesai) dengan otomasi alur rework.",
+    "Papan tugas interaktif 4 tahap eksekusi sprint (TODO, IN_PROGRESS, IN_REVIEW, DONE) dengan otomasi alur rework.",
   );
 
   const { activeProjectId } = useProject();
@@ -81,7 +81,7 @@ export const KanbanPage: React.FC = () => {
             Papan Tugas Sprint (Agile Kanban Board)
           </h2>
           <p className="text-xs text-muted-foreground mt-1">
-            Alur kerja 4 tahap (Belum Dikerjakan &rarr; Dikerjakan &rarr; Ditinjau &rarr; Selesai) dengan kontrol fase Dual-Approval dan rework.
+            Alur kerja 4 tahap (TODO &rarr; IN_PROGRESS &rarr; IN_REVIEW &rarr; DONE) dengan kontrol fase Dual-Approval dan rework.
           </p>
         </div>
 
@@ -203,13 +203,13 @@ export const KanbanPage: React.FC = () => {
               <div className="text-lg font-black text-primary font-mono">
                 {String(sprintMetrics.inProgressCount).padStart(2, "0")}
               </div>
-              <div className="text-[10px] text-muted-foreground mt-0.5">In progress</div>
+              <div className="text-[10px] text-muted-foreground mt-0.5">IN_PROGRESS</div>
             </div>
             <div>
               <div className="text-lg font-black text-success font-mono">
                 {String(sprintMetrics.doneCount).padStart(2, "0")}
               </div>
-              <div className="text-[10px] text-muted-foreground mt-0.5">Selesai</div>
+              <div className="text-[10px] text-muted-foreground mt-0.5">DONE</div>
             </div>
             <div>
               <div className="text-lg font-black text-destructive font-mono">

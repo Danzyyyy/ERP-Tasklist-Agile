@@ -224,8 +224,8 @@ export const ReviewsPage: React.FC = () => {
           >
             <TabsList bordered={false}>
               <TabsTrigger value="ALL">Semua ({tabCounts.all})</TabsTrigger>
-              <TabsTrigger value="STAGE_1">Sub-Tahap 1 ({tabCounts.stage1})</TabsTrigger>
-              <TabsTrigger value="STAGE_2">Sub-Tahap 2 ({tabCounts.stage2})</TabsTrigger>
+              <TabsTrigger value="STAGE_1">CODE_REVIEW / RESULT_REVIEW ({tabCounts.stage1})</TabsTrigger>
+              <TabsTrigger value="STAGE_2">QA_TESTING / ACCEPTANCE_REVIEW ({tabCounts.stage2})</TabsTrigger>
               <TabsTrigger value="SIGNOFF">Siap Sign-Off ({tabCounts.signoff})</TabsTrigger>
             </TabsList>
           </Tabs>

@@ -176,7 +176,7 @@ export const KanbanCard = memo<KanbanCardProps>(
           </span>
 
           {task.status === "DONE" ? (
-            <span className="font-bold text-success shrink-0">✓ SELESAI</span>
+            <span className="font-bold text-success shrink-0">✓ DONE</span>
           ) : task.status === "IN_REVIEW" ? (
             <span className="font-bold text-purple-subtle-foreground shrink-0">
               {task.isPmVerified ? "Siap Sign-off TL" : "Menunggu Tinjauan"}

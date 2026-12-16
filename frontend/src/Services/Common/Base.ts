@@ -98,18 +98,26 @@ apiClient.interceptors.response.use(
       return Promise.reject(validationError);
     }
 
-    // Handle 401 Unauthorized (clear session & trigger redirect listener unless logging in)
+    // Handle 401 Unauthorized (clear session & trigger redirect listener unless logging in
+    // or an upstream E-3 proxy endpoint forwarded a 401 while the user's E-4 JWT itself is valid)
     if (status === 401) {
       const message = data?.message || "Sesi autentikasi berakhir. Silakan login kembali.";
       const isLoginRequest = requestUrl.includes("/auth/login");
-      if (!isLoginRequest && typeof window !== "undefined") {
+      const isUpstreamE3Proxy =
+        (requestUrl.includes("/execution-readiness") ||
+          requestUrl.includes("/planning-references")) &&
+        Boolean(data?.projectId);
+
+      if (!isLoginRequest && !isUpstreamE3Proxy && typeof window !== "undefined") {
         sessionUtils.clearSession();
         window.dispatchEvent(new CustomEvent(AUTH_UNAUTHORIZED_EVENT, { detail: { message } }));
       }
       const unauthorizedError: StructuredApiError = {
-        message,
-        status: 401,
-        code: data?.code || "UNAUTHORIZED",
+        message: isUpstreamE3Proxy
+          ? "Kesiapan eksekusi Modul E-3 belum terverifikasi untuk peran saat ini."
+          : message,
+        status: isUpstreamE3Proxy ? 403 : 401,
+        code: isUpstreamE3Proxy ? "E3_UNVERIFIED" : data?.code || "UNAUTHORIZED",
         traceId: data?.traceId,
         isApiError: true,
       };

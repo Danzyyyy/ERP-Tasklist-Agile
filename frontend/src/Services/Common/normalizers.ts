@@ -289,13 +289,33 @@ export function normalizeProject(raw: RawRecord): ProjectItem {
 }
 
 export function normalizeExecutionReadiness(raw: RawRecord): ExecutionReadiness {
+  const rawBaseline =
+    raw.baseline && typeof raw.baseline === "object" ? (raw.baseline as RawRecord) : null;
+  const rawBaselineId =
+    raw.baselineId ?? raw.baseline_id ?? rawBaseline?.baselineId ?? rawBaseline?.id ?? null;
+  const rawBaselineVersion =
+    raw.baselineVersion ??
+    raw.baseline_version ??
+    rawBaseline?.baselineVersion ??
+    rawBaseline?.version ??
+    null;
+  const parsedBaselineVersion =
+    rawBaselineVersion !== null && rawBaselineVersion !== undefined && rawBaselineVersion !== ""
+      ? Number(rawBaselineVersion)
+      : NaN;
+
   return {
-    projectId: String(raw.projectId ?? ""),
-    kickoffId: raw.kickoffId ?? null,
-    momId: raw.momId ?? null,
+    projectId: String(raw.projectId ?? raw.project_id ?? ""),
+    kickoffId: raw.kickoffId ?? raw.kickoff_id ?? null,
+    momId: raw.momId ?? raw.mom_id ?? null,
+    baselineId:
+      rawBaselineId !== null && rawBaselineId !== undefined && String(rawBaselineId).trim() !== ""
+        ? String(rawBaselineId)
+        : null,
+    baselineVersion: Number.isFinite(parsedBaselineVersion) ? parsedBaselineVersion : null,
     status: String(raw.status ?? ""),
-    completedAt: raw.completedAt ?? null,
-    readyForExecution: Boolean(raw.readyForExecution),
+    completedAt: raw.completedAt ?? raw.completed_at ?? null,
+    readyForExecution: Boolean(raw.readyForExecution ?? raw.ready_for_execution),
     source: raw.source,
   };
 }
