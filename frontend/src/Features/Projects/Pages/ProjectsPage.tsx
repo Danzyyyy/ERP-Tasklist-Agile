@@ -2,6 +2,7 @@
 import React, { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useProject } from "@/Contexts/ProjectContext";
+import useGetAllProjects from "@/Hooks/useGetAllProjects";
 import useGetModuleList from "@/Hooks/useGetModuleList";
 import useModulesOverview from "@/Features/Modules/Hooks/useModulesOverview";
 import CreateModuleModal from "@/Components/Modals/CreateModuleModal";
@@ -27,6 +28,7 @@ import {
   FileCheck2,
   Layers,
   ListTodo,
+  Lock,
   User,
   Plus,
   ArrowRight,
@@ -39,16 +41,21 @@ export const ProjectsPage: React.FC = () => {
 
   const navigate = useNavigate();
   const {
-    projects,
     activeProjectId,
     activeProject,
-    isLoadingProjects,
     projectsError,
     guardError,
     setActiveProjectId,
     refetchProjects,
     refetchGuard,
   } = useProject();
+
+  const {
+    data: allProjects = [],
+    isLoading: isLoadingAllProjects,
+    error: allProjectsError,
+    refetch: refetchAllProjects,
+  } = useGetAllProjects();
 
   const {
     error: modulesOverviewError,
@@ -62,26 +69,37 @@ export const ProjectsPage: React.FC = () => {
   } = useModulesOverview();
 
   const { data: rawModules = [], isLoading: isLoadingModules, error: modulesListError, refetch: refetchModules } = useGetModuleList();
-  const pageError = projectsError || guardError || modulesOverviewError || modulesListError;
+  const pageError = allProjectsError || projectsError || guardError || modulesOverviewError || modulesListError;
 
   const [activeTab, setActiveTab] = useState<"PROJECTS" | "MODULES">("PROJECTS");
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "REGISTERED" | "UNDER_REVIEW">("ALL");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "REGISTERED" | "NON_REGISTERED">("ALL");
 
-  // Filter projects by search and status
+  // Filter all projects by search and status, prioritizing REGISTERED projects first
   const filteredProjects = useMemo(() => {
-    return projects.filter((p) => {
-      const matchSearch =
-        searchQuery === "" ||
-        p.projectName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.canonicalCode.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.clientName.toLowerCase().includes(searchQuery.toLowerCase());
+    return allProjects
+      .filter((p) => {
+        const matchSearch =
+          searchQuery === "" ||
+          p.projectName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          p.canonicalCode.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          p.clientName.toLowerCase().includes(searchQuery.toLowerCase());
 
-      const matchStatus = statusFilter === "ALL" || p.status === statusFilter;
+        const matchStatus =
+          statusFilter === "ALL" ||
+          (statusFilter === "REGISTERED" && p.status === "REGISTERED") ||
+          (statusFilter === "NON_REGISTERED" && p.status !== "REGISTERED");
 
-      return matchSearch && matchStatus;
-    });
-  }, [projects, searchQuery, statusFilter]);
+        return matchSearch && matchStatus;
+      })
+      .sort((a, b) => {
+        if (a.projectId === activeProjectId && b.projectId !== activeProjectId) return -1;
+        if (b.projectId === activeProjectId && a.projectId !== activeProjectId) return 1;
+        const aReg = a.status === "REGISTERED" ? 0 : 1;
+        const bReg = b.status === "REGISTERED" ? 0 : 1;
+        return aReg - bReg;
+      });
+  }, [allProjects, activeProjectId, searchQuery, statusFilter]);
 
   // Modules belonging to the active project
   const projectModules = useMemo(() => {
@@ -93,7 +111,8 @@ export const ProjectsPage: React.FC = () => {
     });
   }, [rawModules, activeProjectId]);
 
-  const handleSelectProject = (projectId: string, projectName: string) => {
+  const handleSelectProject = (projectId: string, projectName: string, status: string) => {
+    if (status !== "REGISTERED") return;
     setActiveProjectId(projectId);
     toast.success(`Konteks proyek dialihkan ke: ${projectName}`);
   };
@@ -114,7 +133,7 @@ export const ProjectsPage: React.FC = () => {
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">Portofolio &amp; Daftar Proyek</h2>
           </div>
           <p className="text-xs text-muted-foreground mt-1">
-            Daftar proyek terdaftar dan status kesiapan eksekusi. Pilih proyek aktif untuk mengelola tasklist dan papan agile.
+            Daftar seluruh proyek dari Project Intake (D-1). Hanya proyek berstatus REGISTERED yang dapat dipilih dan dieksekusi; status lainnya bersifat read-only.
           </p>
         </div>
 
@@ -130,6 +149,7 @@ export const ProjectsPage: React.FC = () => {
         <ApiErrorBanner
           error={pageError}
           onRetry={() => {
+            void refetchAllProjects();
             void refetchProjects();
             void refetchGuard();
             void refetchModules();
@@ -148,7 +168,7 @@ export const ProjectsPage: React.FC = () => {
           <TabsTrigger value="PROJECTS">
             <span>Daftar Proyek Tersedia</span>
             <Badge variant="default" size="xs" mono>
-              {projects.length}
+              {allProjects.length}
             </Badge>
           </TabsTrigger>
           <TabsTrigger value="MODULES">
@@ -182,7 +202,7 @@ export const ProjectsPage: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-1.5 w-full sm:w-auto">
-              {(["ALL", "REGISTERED", "UNDER_REVIEW"] as const).map((st) => (
+              {(["ALL", "REGISTERED", "NON_REGISTERED"] as const).map((st) => (
                 <Button
                   key={st}
                   type="button"
@@ -191,15 +211,15 @@ export const ProjectsPage: React.FC = () => {
                   onClick={() => setStatusFilter(st)}
                 >
                   {st === "ALL" && "Semua"}
-                  {st === "REGISTERED" && "Registered (Siap)"}
-                  {st === "UNDER_REVIEW" && "Under Review"}
+                  {st === "REGISTERED" && "REGISTERED"}
+                  {st === "NON_REGISTERED" && "Read-Only (Non-REGISTERED)"}
                 </Button>
               ))}
             </div>
           </Card>
 
           {/* Project Cards Grid */}
-          {isLoadingProjects ? (
+          {isLoadingAllProjects ? (
             <div className="py-12 text-center text-xs text-muted-foreground">Memuat daftar proyek dari backend...</div>
           ) : filteredProjects.length === 0 ? (
             <Card size="md" padding="empty" dashed className="space-y-1">
@@ -234,10 +254,16 @@ export const ProjectsPage: React.FC = () => {
                             REGISTERED
                           </Badge>
                         ) : (
-                          <Badge variant="warning" size="sm">
-                            <AlertCircle className="size-3" />
-                            UNDER REVIEW
-                          </Badge>
+                          <div className="flex items-center gap-1.5">
+                            <Badge variant="warning" size="sm">
+                              <AlertCircle className="size-3" />
+                              {proj.status || "NON_REGISTERED"}
+                            </Badge>
+                            <Badge variant="outline" size="xs" casing="normal">
+                              <Lock className="size-2.5" />
+                              Read-Only
+                            </Badge>
+                          </div>
                         )}
                       </div>
 
@@ -323,7 +349,7 @@ export const ProjectsPage: React.FC = () => {
 
                     {/* Action Footer */}
                     <div className="pt-3 border-t border-border/60">
-                      {isActive ? (
+                      {isActive && isRegistered ? (
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-1.5 text-xs font-bold text-success">
                             <CheckCircle2 className="size-4 text-success" />
@@ -334,17 +360,34 @@ export const ProjectsPage: React.FC = () => {
                             <ArrowRight className="size-3.5" />
                           </Button>
                         </div>
-                      ) : (
+                      ) : isRegistered ? (
                         <div className="flex items-center justify-between gap-2">
                           <Button
                             type="button"
-                            variant={isRegistered ? "default" : "warningSubtle"}
+                            variant="default"
                             size="sm"
-                            onClick={() => handleSelectProject(proj.projectId, proj.projectName)}
+                            onClick={() => handleSelectProject(proj.projectId, proj.projectName, proj.status)}
                             className="w-full"
                           >
                             <span>Pilih &amp; Alihkan ke Proyek Ini</span>
                             <ArrowRight className="size-3.5" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          <p className="text-[11px] font-medium text-warning-subtle-foreground flex items-center gap-1.5">
+                            <Lock className="size-3.5 shrink-0" />
+                            <span>Read-Only · Menunggu status REGISTERED di D-1</span>
+                          </p>
+                          <Button
+                            type="button"
+                            variant="muted"
+                            size="sm"
+                            disabled
+                            className="w-full"
+                          >
+                            <Lock className="size-3.5" />
+                            <span>Belum Dapat Dipilih (Read-Only)</span>
                           </Button>
                         </div>
                       )}
