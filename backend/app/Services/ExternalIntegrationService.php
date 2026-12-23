@@ -22,7 +22,7 @@ class ExternalIntegrationService
     {
         $this->f1BaseUrl = rtrim((string) config('services.f1.url', env('F1_SERVICE_URL', 'http://127.0.0.1:4010')), '/');
         $this->d1BaseUrl = rtrim((string) config('services.d1.url', env('D1_SERVICE_URL', 'http://127.0.0.1:3000/api/v1')), '/');
-        $this->e3BaseUrl = rtrim((string) config('services.e3.url', env('E3_SERVICE_URL', 'http://127.0.0.1:8000/api/v1')), '/');
+        $this->e3BaseUrl = rtrim((string) config('services.e3.url', env('E3_SERVICE_URL', 'https://e3.tubes.my.id/api/v1')), '/');
         $this->d1EnforceGuard = (bool) config('services.d1.enforce_guard', env('D1_ENFORCE_GUARD', true));
     }
 
