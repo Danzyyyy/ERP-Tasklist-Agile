@@ -51,7 +51,7 @@ return [
     ],
 
     'e3' => [
-        'url' => env('E3_SERVICE_URL', 'http://127.0.0.1:8000/api/v1'),
+        'url' => env('E3_SERVICE_URL', 'https://e3.tubes.my.id/api/v1'),
         'token' => env('E3_SERVICE_TOKEN'),
     ],
 
