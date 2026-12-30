@@ -41,12 +41,12 @@ return [
     |--------------------------------------------------------------------------
     */
     'f1' => [
-        'url' => env('F1_SERVICE_URL', 'http://127.0.0.1:4010'),
+        'url' => env('F1_SERVICE_URL', 'https://ppl-f-13948.containers.snapdeploy.app'),
         'jwt_secret' => env('F1_JWT_SECRET'),
     ],
 
     'd1' => [
-        'url' => env('D1_SERVICE_URL', 'http://127.0.0.1:3000/api/v1'),
+        'url' => env('D1_SERVICE_URL', 'https://d1-project-intake.vercel.app/api/v1'),
         'enforce_guard' => env('D1_ENFORCE_GUARD', true),
     ],
 

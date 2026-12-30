@@ -48,9 +48,9 @@ Lengkapi variabel environment penting di `backend/.env` (jangan pernah commit `.
 APP_URL=http://localhost:8001
 DB_CONNECTION=sqlite
 
-F1_SERVICE_URL=http://127.0.0.1:4010
+F1_SERVICE_URL=https://ppl-f-13948.containers.snapdeploy.app
 F1_JWT_SECRET=<isi-secret-HS256-yang-sama-dengan-F1>
-D1_SERVICE_URL=http://127.0.0.1:3000/api/v1
+D1_SERVICE_URL=https://d1-project-intake.vercel.app/api/v1
 E3_SERVICE_URL=https://e3.tubes.my.id/api/v1
 E3_SERVICE_TOKEN=<token-service-untuk-E3-bila-perlu>
 F2_SERVICE_URL=http://127.0.0.1:8080/api/v1
@@ -129,8 +129,8 @@ Dari direktori induk `D:\ERP` (PowerShell):
 ```
 
 Script menjalankan migrasi non-destruktif (`php artisan migrate --force`) dan menyalakan 5 service secara berurutan dengan verifikasi port/HTTP:
-1. **D-1** (`http://127.0.0.1:3000/api/v1`)
-2. **F-1 Prism Mock** (`http://127.0.0.1:4010`)
+1. **D-1** (`https://d1-project-intake.vercel.app/api/v1`)
+2. **F-1 SnapDeploy** (`https://ppl-f-13948.containers.snapdeploy.app`)
 3. **E-3** (`https://e3.tubes.my.id/api/v1`)
 4. **E-4 Backend** (`http://127.0.0.1:8001/api/v1`)
 5. **E-4 Frontend** (`http://localhost:5173`)
